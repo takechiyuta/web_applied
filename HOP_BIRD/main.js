@@ -5,9 +5,11 @@ let score = 0;             // 点数
 let combo = 0;             // 連続で倒した数
 
 // ゲームを最初の値に戻す（後から足す値も、ここに足す）
+// ゲームを最初の値に戻す（後から足す値も、ここに足す）
 function resetGame() {
   resetPlayer();
   resetEnemies();
+  resetShield();             // ９-Ａ
   score = 0;
   combo = 0;
 }
@@ -40,6 +42,7 @@ canvas.addEventListener("pointerdown", () => {
 });
 
 // 役割ごとの「動かす」関数を呼ぶ
+// 役割ごとの「動かす」関数を呼ぶ
 function update(dt) {
   if (gameState !== "play") {
     return;                 // プレイ中でなければ、動かさない
@@ -49,6 +52,8 @@ function update(dt) {
   spawnEnemies(dt);
   updateEnemies(dt);
   collideWithEnemies(prevBottom);
+  updateShield(dt);         // ９-Ａ
+  collideShieldWithEnemies(); // ９-Ａ
   if (player.hp <= 0) {
     gameState = "gameover";
   }
@@ -83,6 +88,7 @@ function drawHud() {
 }
 
 // 役割ごとの「描く」関数を呼ぶ
+// 役割ごとの「描く」関数を呼ぶ
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawStage();
@@ -93,6 +99,7 @@ function draw() {
   }
   drawEnemies();
   drawPlayer();
+  drawShield();             // ９-Ａ
   drawHud();
   if (gameState === "pause") {
     drawMessage("PAUSE", "P でつづける");

@@ -1,6 +1,8 @@
 // 盾：プレイヤーのまわりを回り、敵に当たると敵を倒す（９-Ａ）
-
 // 持つもの：盾の大きさ・プレイヤーからの距離・回る速さ・今の角度
+// 毎回どう変えるか：updateShield（角度を増やす）・collideShieldWithEnemies（敵と当たったら倒して点数とコンボを増やす）
+// どう描くか：shieldRect・drawShield
+
 const SHIELD_SIZE = 16;     // 盾の大きさ（px）
 const SHIELD_DIST = 48;     // プレイヤーの中心からの距離（px）
 const SHIELD_SPEED = 4;     // 回る速さ（ラジアン/秒）
@@ -31,7 +33,7 @@ function updateShield(dt) {
   shieldAngle = shieldAngle + SHIELD_SPEED * dt;
 }
 
-// 毎回どう変えるか：敵と当たったか調べる（★ main.js の update から呼ばれる）
+// 毎回どう変えるか：盾が敵に当たったら倒す（★ main.js の update から呼ばれる）
 function collideShieldWithEnemies() {
   const shield = shieldRect();
   for (const enemy of enemies) {
