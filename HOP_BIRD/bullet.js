@@ -34,7 +34,7 @@ function resetBullets() {
   shootTimer = 0;
 }
 
-// 撃つ：砲身の先から、マウスの向きに1発
+// 撃つ：プレイヤーの中心から、マウスの向きに1発
 function shoot() {
   if (shootTimer > 0) {
     return;
@@ -73,7 +73,7 @@ function updateBullets(dt) {
   bullets = bullets.filter((b) => b.alive);
 }
 
-// 弾が敵に当たったら、両方を消して点数
+// 弾が敵に当たったらダメージ・消去
 function collideBullets() {
   for (const b of bullets) {
     for (const enemy of enemies) {
@@ -84,8 +84,15 @@ function collideBullets() {
         combo = combo + 1;
       }
     }
+    for (const c of chasers) {
+      if (b.alive && c.alive && aabb(b, c)) {
+        b.alive = false;
+        damageChaser(c, 1);
+      }
+    }
   }
   enemies = enemies.filter((enemy) => enemy.alive);   // ★ enemy.js の配列を書き換える（消えた弾は、次の updateBullets で外れる）
+  chasers = chasers.filter((c) => c.alive);
 }
 
 // ④ 描く

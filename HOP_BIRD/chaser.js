@@ -1,10 +1,10 @@
-// 近づくと追いかけてくる敵：作る・入れる・動かす・描く（１０-６ ＋ 敵HPバー）
+// 近づくと追いかけてくる敵：作る・入れる・動かす・描く（１０-６ ＋ HP・体力バー）
 
 const CHASE_SPEED = 90;       // 追いかける速さ（px/秒）
 const SIGHT = 160;            // 見える範囲（この距離より近いと気づく）
 const CHASER_SIZE = 28;
 const CHASER_MAX_HP = 3;      // 追いかける敵の最大HP
-const CHASER_HIT_TIME = 0.25; // 被弾フラッシュの時間（秒）
+const CHASER_HIT_TIME = 0.2;  // 被弾フラッシュの時間（秒）
 
 // ① 作る：はじめにいる所（中心）
 function createChaser(cx, cy) {
@@ -59,10 +59,10 @@ function updateChasers(dt) {
   chasers = chasers.filter((c) => c.alive);
 }
 
-// 追いかける敵にダメージを与える（短時間の連続ヒット防止つき）
+// 追いかける敵にダメージを与える
 function damageChaser(c, amount = 1) {
-  if (!c.alive || c.hitTimer > 0) {
-    return false;
+  if (!c.alive) {
+    return;
   }
   c.hp = Math.max(0, c.hp - amount);
   c.hitTimer = CHASER_HIT_TIME;
@@ -71,23 +71,9 @@ function damageChaser(c, amount = 1) {
     score = score + 1;
     combo = combo + 1;
   }
-  return true;
 }
 
-// 盾が追いかける敵に当たったとき HP を減らす（shield.js の当たり矩形 shieldRect を使う場合）
-function collideShieldWithChasers(shieldRect) {
-  if (!shieldRect) {
-    return;
-  }
-  for (const c of chasers) {
-    if (c.alive && aabb(shieldRect, c)) {
-      damageChaser(c, 1);
-    }
-  }
-  chasers = chasers.filter((c) => c.alive);
-}
-
-// プレイヤーと当たったら HP を減らす（８-１と同じ）
+// 当たったら HP を減らす（８-１と同じ）
 function collideWithChasers() {
   if (player.hitTimer > 0) {
     return;
