@@ -1,4 +1,4 @@
-// 近づくと追いかけてくる敵：作る・入れる・動かす・描く（１０-６ ＋ HP・体力バー）
+// 近づくと追いかけてくる敵：作る・入れる・動かす・描く（１０-６ ＋ HP・体力バー ＋ エフェクト）
 
 const CHASE_SPEED = 90;       // 追いかける速さ（px/秒）
 const SIGHT = 160;            // 見える範囲（この距離より近いと気づく）
@@ -42,18 +42,13 @@ function updateChasers(dt) {
       c.hitTimer = Math.max(0, c.hitTimer - dt);
     }
 
-    // 敵の中心からプレイヤーの中心への差 dx・dy を出す
     const dx = pcx - (c.x + c.w / 2);
     const dy = pcy - (c.y + c.h / 2);
-    // 差の長さ（距離）dist を出す
     const dist = Math.hypot(dx, dy);
-    // 気づいたか（c.found）＝ 距離が見える範囲（SIGHT）より小さいか
     c.found = dist < SIGHT;
-    // もし 気づいていて、距離が 0 より大きければ
     if (c.found && dist > 0) {
-      // 向き（dx ÷ dist、dy ÷ dist）× 追いかける速さ × dt だけ、敵の位置を進める
-      c.x = c.x + dx / dist * CHASE_SPEED * dt;
-      c.y = c.y + dy / dist * CHASE_SPEED * dt;
+      c.x = c.x + (dx / dist) * CHASE_SPEED * dt;
+      c.y = c.y + (dy / dist) * CHASE_SPEED * dt;
     }
   }
   chasers = chasers.filter((c) => c.alive);
@@ -66,10 +61,12 @@ function damageChaser(c, amount = 1) {
   }
   c.hp = Math.max(0, c.hp - amount);
   c.hitTimer = CHASER_HIT_TIME;
+  spawnSparks(c.x + c.w / 2, c.y + c.h / 2, 6, "#ff9f1c");
   if (c.hp <= 0) {
     c.alive = false;
     score = score + 1;
     combo = combo + 1;
+    spawnHitEffect(c.x + c.w / 2, c.y + c.h / 2, "#ff6b6b");
   }
 }
 
@@ -97,13 +94,11 @@ function drawChasers() {
     const cx = c.x + c.w / 2;
     const cy = c.y + c.h / 2;
 
-    // 見える範囲の円
     ctx.strokeStyle = "#334155";
     ctx.beginPath();
     ctx.arc(cx, cy, SIGHT, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 敵本体（被弾直後は白、気づいたら紫、気づいていなければ灰色）
     if (c.hitTimer > 0) {
       ctx.fillStyle = "#ffffff";
     } else if (c.found) {
@@ -113,7 +108,6 @@ function drawChasers() {
     }
     ctx.fillRect(c.x, c.y, c.w, c.h);
 
-    // 敵の頭上に体力バーを描く
     const barW = c.w;
     const barH = 5;
     const barX = c.x;

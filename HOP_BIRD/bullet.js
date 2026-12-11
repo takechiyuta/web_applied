@@ -1,7 +1,4 @@
 // 弾：作る・入れる・動かす・描く（１０-５ ＋ １０-Ａ：3. だんだん速くなる弾 ＋ エフェクト）
-// 持つもの：createBullet・bullets・shootTimer・resetBullets・BULLET_ACCEL
-// 毎回どう変えるか：shoot・updateBullets・collideBullets
-// どう描くか：drawBullets
 
 const BULLET_SPEED = 500;     // 最初の弾の速さ（px/秒）
 const BULLET_ACCEL = 800;     // だんだん速くなる加速度（px/秒²）
@@ -79,8 +76,8 @@ function collideBullets() {
     for (const enemy of enemies) {
       if (b.alive && enemy.alive && aabb(b, enemy)) {
         b.alive = false;
-        enemy.alive = false;     // ★ enemy.js の敵を書き換える
-        score = score + 1;       // ★ main.js の値を書き換える
+        enemy.alive = false;
+        score = score + 1;
         combo = combo + 1;
         spawnHitEffect(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, "#ffd166");
       }
@@ -92,7 +89,7 @@ function collideBullets() {
       }
     }
   }
-  enemies = enemies.filter((enemy) => enemy.alive);   // ★ enemy.js の配列を書き換える（消えた弾は、次の updateBullets で外れる）
+  enemies = enemies.filter((enemy) => enemy.alive);
   chasers = chasers.filter((c) => c.alive);
 }
 
