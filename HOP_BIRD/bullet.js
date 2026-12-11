@@ -1,4 +1,4 @@
-// 弾：作る・入れる・動かす・描く（足すものの形）（１０-５ ＋ １０-Ａ：3. だんだん速くなる弾）
+// 弾：作る・入れる・動かす・描く（１０-５ ＋ １０-Ａ：3. だんだん速くなる弾）
 // 持つもの：createBullet・bullets・shootTimer・resetBullets・BULLET_ACCEL
 // 毎回どう変えるか：shoot・updateBullets・collideBullets
 // どう描くか：drawBullets
@@ -15,9 +15,9 @@ function createBullet(cx, cy, angle) {
     y: cy - BULLET_SIZE / 2,
     w: BULLET_SIZE,
     h: BULLET_SIZE,
-    dx: Math.cos(angle),        // 向き（長さ1）の x
-    dy: Math.sin(angle),        // 向き（長さ1）の y
-    speed: BULLET_SPEED,        // 今の速さ
+    dx: Math.cos(angle),
+    dy: Math.sin(angle),
+    speed: BULLET_SPEED,
     vx: Math.cos(angle) * BULLET_SPEED,
     vy: Math.sin(angle) * BULLET_SPEED,
     alive: true
@@ -34,16 +34,17 @@ function resetBullets() {
   shootTimer = 0;
 }
 
-// 撃つ：砲身の先から、照準の向きに1発
+// 撃つ：砲身の先から、マウスの向きに1発
 function shoot() {
   if (shootTimer > 0) {
     return;
   }
   const pcx = player.x + player.w / 2;
   const pcy = player.y + player.h / 2;
-  const tipX = pcx + Math.cos(player.aim) * 28;   // 砲身の先（９-６の長さ 28）
-  const tipY = pcy + Math.sin(player.aim) * 28;
-  bullets.push(createBullet(tipX, tipY, player.aim));
+  const angle = Math.atan2(mouse.y - pcy, mouse.x - pcx);
+  const tipX = pcx + Math.cos(angle) * 28;
+  const tipY = pcy + Math.sin(angle) * 28;
+  bullets.push(createBullet(tipX, tipY, angle));
   shootTimer = SHOOT_TIME;
 }
 
@@ -80,6 +81,7 @@ function collideBullets() {
         b.alive = false;
         enemy.alive = false;     // ★ enemy.js の敵を書き換える
         score = score + 1;       // ★ main.js の値を書き換える
+        combo = combo + 1;
       }
     }
   }

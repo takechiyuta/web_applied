@@ -54,11 +54,13 @@ function update(dt) {
   collideWithEnemies(prevBottom);
   updateShield(dt);           // ９-Ａ
   collideShieldWithEnemies(); // ９-Ａ
+  if (typeof getShieldRect === "function") {
+    collideShieldWithChasers(getShieldRect());
+  }
   updateBullets(dt);          // １０-５
   collideBullets();           // １０-５
   updateChasers(dt);          // １０-６
   collideWithChasers();       // １０-６
-  chasers = chasers.filter((c) => c.alive);
   if (player.hp <= 0) {
     gameState = "gameover";
   }
