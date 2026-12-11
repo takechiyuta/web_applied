@@ -1,110 +1,135 @@
-// 敵：作る・入れる・動かす・描く（足すものの形）
+// 近づくと追いかけてくる敵：作る・入れる・動かす・描く（１０-６ ＋ HP・体力バー ＋ エフェクト）
 
-const MAX_ENEMIES = 6;   // 敵は、同時にこの数まで（注文に合わせて少なめに）
+const CHASE_SPEED = 90;       // 追いかける速さ（px/秒）
+const SIGHT = 160;            // 見える範囲（この距離より近いと気づく）
+const CHASER_SIZE = 28;
+const CHASER_MAX_HP = 3;      // 追いかける敵の最大HP
+const CHASER_HIT_TIME = 0.2;  // 被弾フラッシュの時間（秒）
 
-// ① 作る：敵を1体作って返す関数（呼ぶたびに、新しい敵が1体できる）
-function createEnemy(x, vx) {
-  return { x: x, y: floor.y - 32, w: 32, h: 32, vx: vx, alive: true };
+// ① 作る：はじめにいる所（中心）
+function createChaser(cx, cy) {
+  return {
+    x: cx - CHASER_SIZE / 2,
+    y: cy - CHASER_SIZE / 2,
+    w: CHASER_SIZE,
+    h: CHASER_SIZE,
+    found: false,
+    hp: CHASER_MAX_HP,
+    maxHp: CHASER_MAX_HP,
+    hitTimer: 0,
+    alive: true
+  };
 }
 
-// ② 入れる：敵をまとめて入れる配列（７-６で入れ直すので let）
-let enemies = [];
-let spawnTimer = 0;   // 敵を出すタイマー
-let nextSpawn = 2;    // 次の敵を出すまでの時間（秒）
+// ② 入れる
+let chasers = [];
 
-// 最初の敵を入れ直す（★ main.js の resetGame から呼ばれる）
-function resetEnemies() {
-  enemies = [];
-  enemies.push(createEnemy(220, 80));
-  enemies.push(createEnemy(460, -100));
-
-  // ７-Ａ：止まって動く敵を1体足す（1秒動いて、1秒止まる、をくり返す）
-  const stopper = createEnemy(340, 90);
-  stopper.type = "stopper";
-  stopper.timer = 0;
-  stopper.moving = true;
-  enemies.push(stopper);
-
-  spawnTimer = 0;
-  nextSpawn = 2;
+// 最初の値（★ main.js の resetGame から呼ばれる）
+function resetChasers() {
+  chasers = [];
+  chasers.push(createChaser(560, 200));
 }
 
-// 敵を時間で出す（タイマーの形・くり返す）
-function spawnEnemies(dt) {
-  spawnTimer = spawnTimer + dt;
-  if (spawnTimer >= nextSpawn) {
-    if (enemies.length < MAX_ENEMIES) {
-      // 左の端か右の端か、くじで決める
-      if (Math.random() < 0.5) {
-        enemies.push(createEnemy(0, 100));                    // 左の端から、右へ
-      } else {
-        enemies.push(createEnemy(canvas.width - 32, -100));   // 右の端から、左へ
-      }
+// ③ 動かす：プレイヤーまでの距離が見える範囲より近ければ、プレイヤーの方へ進む
+function updateChasers(dt) {
+  const pcx = player.x + player.w / 2;
+  const pcy = player.y + player.h / 2;
+  for (const c of chasers) {
+    if (!c.alive) {
+      continue;
     }
-    spawnTimer = 0;
-    nextSpawn = 1.5 + Math.random() * 1.5;   // 次は 1.5〜3.0 秒のどれか
+    if (c.hitTimer > 0) {
+      c.hitTimer = Math.max(0, c.hitTimer - dt);
+    }
+
+    // 敵の中心からプレイヤーの中心への差 dx・dy を出す
+    const dx = pcx - (c.x + c.w / 2);
+    const dy = pcy - (c.y + c.h / 2);
+    // 差の長さ（距離）dist を出す
+    const dist = Math.hypot(dx, dy);
+    // 気づいたか（c.found）＝ 距離が見える範囲（SIGHT）より小さいか
+    c.found = dist < SIGHT;
+    // もし 気づいていて、距離が 0 より大きければ
+    if (c.found && dist > 0) {
+      // 向き（dx ÷ dist、dy ÷ dist）× 追いかける速さ × dt だけ、敵の位置を進める
+      c.x = c.x + dx / dist * CHASE_SPEED * dt;
+      c.y = c.y + dy / dist * CHASE_SPEED * dt;
+    }
+  }
+  chasers = chasers.filter((c) => c.alive);
+}
+
+// 追いかける敵にダメージを与える
+function damageChaser(c, amount = 1) {
+  if (!c.alive) {
+    return;
+  }
+  c.hp = Math.max(0, c.hp - amount);
+  c.hitTimer = CHASER_HIT_TIME;
+  spawnSparks(c.x + c.w / 2, c.y + c.h / 2, 6, "#ff9f1c");
+  if (c.hp <= 0) {
+    c.alive = false;
+    score = score + 1;
+    combo = combo + 1;
+    spawnHitEffect(c.x + c.w / 2, c.y + c.h / 2, "#ff6b6b");
   }
 }
 
-// ③ 動かす：配列の敵を1体ずつ取り出して、同じ処理をする
-function updateEnemies(dt) {
-  for (const enemy of enemies) {
-    // 止まって動く敵のタイマーと状態切り替え
-    if (enemy.type === "stopper") {
-      enemy.timer = enemy.timer + dt;
-      if (enemy.timer >= 1) {
-        enemy.timer = 0;
-        enemy.moving = !enemy.moving;
-      }
-      // 止まっている状態なら、移動処理を飛ばして次の敵へ
-      if (!enemy.moving) {
-        continue;
-      }
-    }
-
-    enemy.x = enemy.x + enemy.vx * dt;
-    // 端を越えたら、位置を戻して、向きを反対に（５-４の跳ね返り）
-    if (enemy.x < 0) {
-      enemy.x = 0;
-      enemy.vx = -enemy.vx;
-    }
-    if (enemy.x + enemy.w > canvas.width) {
-      enemy.x = canvas.width - enemy.w;
-      enemy.vx = -enemy.vx;
+// 当たったら HP を減らす（８-１と同じ）
+function collideWithChasers() {
+  if (player.hitTimer > 0) {
+    return;
+  }
+  for (const c of chasers) {
+    if (c.alive && aabb(player, c)) {
+      player.hp = player.hp - 1;      // ★ player.js の値を書き換える
+      player.hitTimer = HIT_TIME;
+      combo = 0;
+      return;
     }
   }
 }
 
-// プレイヤーとぶつかったとき：上から落ちてきたときだけ敵を倒し、横から当たったら HP を減らす
-function collideWithEnemies(prevBottom) {
-  for (const enemy of enemies) {
-    // 1フレームで敵の上端を少し通り越しても、下向きの移動中かつ敵の上半分付近なら「踏んだ」と判定する
-    const isStomping = aabb(player, enemy) && player.vy > 0 && prevBottom <= enemy.y + 10;
-
-    if (isStomping) {
-      enemy.alive = false;            // 倒した（状態を書き換える）
-      player.vy = -JUMP_SPEED / 2;    // 踏んだら、少し跳ねる
-      score = score + 1;              // 点数を足す（★ main.js の score を書き換える）
-      combo = combo + 1;              // コンボを足す（★ main.js の combo を書き換える）
-    } else if (aabb(player, enemy) && player.hitTimer <= 0) {
-      player.hp = player.hp - 1;      // 横から当たった：HP を減らす（★ player.js の値を書き換える）
-      player.hitTimer = HIT_TIME;     // しばらく当たらない
-      combo = 0;                      // ダメージを受けたらコンボリセット（★ main.js の combo を書き換える）
+// ④ 描く：見える範囲の円・敵・体力バー
+function drawChasers() {
+  for (const c of chasers) {
+    if (!c.alive) {
+      continue;
     }
-  }
-  enemies = enemies.filter((enemy) => enemy.alive);   // 生きている敵だけを残す
-}
+    const cx = c.x + c.w / 2;
+    const cy = c.y + c.h / 2;
 
-// ④ 描く：配列の敵を1体ずつ取り出して描く
-function drawEnemies() {
-  for (const enemy of enemies) {
-    if (enemy.type === "stopper") {
-      ctx.fillStyle = enemy.moving ? "#ff9f1c" : "#ffd166";
+    // 見える範囲の円
+    ctx.strokeStyle = "#334155";
+    ctx.beginPath();
+    ctx.arc(cx, cy, SIGHT, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 敵本体（被弾直後は白、気づいたら紫、気づいていなければ灰色）
+    if (c.hitTimer > 0) {
+      ctx.fillStyle = "#ffffff";
+    } else if (c.found) {
+      ctx.fillStyle = "#c084fc";
     } else {
-      ctx.fillStyle = "#ff6b6b";
+      ctx.fillStyle = "#64748b";
     }
-    ctx.fillRect(enemy.x, enemy.y, enemy.w, enemy.h);
+    ctx.fillRect(c.x, c.y, c.w, c.h);
+
+    // 敵の頭上に体力バーを描く
+    const barW = c.w;
+    const barH = 5;
+    const barX = c.x;
+    const barY = c.y - 9;
+    const ratio = Math.max(0, c.hp / c.maxHp);
+
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(barX, barY, barW, barH);
+
+    ctx.fillStyle = ratio > 0.4 ? "#ff6b6b" : "#ffd166";
+    ctx.fillRect(barX, barY, barW * ratio, barH);
+
+    ctx.strokeStyle = "#e8eeff";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, barY, barW, barH);
   }
-  ctx.fillStyle = "#e8eeff";
-  ctx.fillText("敵 = " + enemies.length, 10, 40);
 }

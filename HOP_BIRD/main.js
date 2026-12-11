@@ -11,6 +11,7 @@ function resetGame() {
   resetShield();             // ９-Ａ
   resetBullets();            // １０-５
   resetChasers();            // １０-６
+  resetEffects();            // １０-Ａ
   score = 0;
   combo = 0;
 }
@@ -54,13 +55,11 @@ function update(dt) {
   collideWithEnemies(prevBottom);
   updateShield(dt);           // ９-Ａ
   collideShieldWithEnemies(); // ９-Ａ
-  if (typeof getShieldRect === "function") {
-    collideShieldWithChasers(getShieldRect());
-  }
   updateBullets(dt);          // １０-５
   collideBullets();           // １０-５
   updateChasers(dt);          // １０-６
   collideWithChasers();       // １０-６
+  updateEffects(dt);          // １０-Ａ
   if (player.hp <= 0) {
     gameState = "gameover";
   }
@@ -97,10 +96,13 @@ function drawHud() {
 // 役割ごとの「描く」関数を呼ぶ
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  applyScreenShake();
   drawStage();
   if (gameState === "title") {
     drawMessage("HOP BIRD", "Enter かクリックで始める");
     drawAim();
+    ctx.restore();
     return;                 // タイトルでは、敵とプレイヤーは描かない
   }
   drawEnemies();
@@ -108,6 +110,7 @@ function draw() {
   drawPlayer();
   drawShield();             // ９-Ａ
   drawBullets();            // １０-５
+  drawEffects();            // １０-Ａ
   drawHud();
   if (gameState === "pause") {
     drawMessage("PAUSE", "P でつづける");
@@ -116,6 +119,7 @@ function draw() {
     drawMessage("GAME OVER", "SCORE " + score + " Enter かクリックでもう一度");
   }
   drawAim();
+  ctx.restore();
 }
 
 let last = performance.now();

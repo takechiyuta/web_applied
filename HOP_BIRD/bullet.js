@@ -1,4 +1,4 @@
-// 弾：作る・入れる・動かす・描く（１０-５ ＋ １０-Ａ：3. だんだん速くなる弾）
+// 弾：作る・入れる・動かす・描く（１０-５ ＋ １０-Ａ：3. だんだん速くなる弾 ＋ エフェクト）
 // 持つもの：createBullet・bullets・shootTimer・resetBullets・BULLET_ACCEL
 // 毎回どう変えるか：shoot・updateBullets・collideBullets
 // どう描くか：drawBullets
@@ -73,7 +73,7 @@ function updateBullets(dt) {
   bullets = bullets.filter((b) => b.alive);
 }
 
-// 弾が敵に当たったらダメージ・消去
+// 弾が敵に当たったらダメージ・消去・エフェクト
 function collideBullets() {
   for (const b of bullets) {
     for (const enemy of enemies) {
@@ -82,6 +82,7 @@ function collideBullets() {
         enemy.alive = false;     // ★ enemy.js の敵を書き換える
         score = score + 1;       // ★ main.js の値を書き換える
         combo = combo + 1;
+        spawnHitEffect(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, "#ffd166");
       }
     }
     for (const c of chasers) {
