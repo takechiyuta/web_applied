@@ -1,6 +1,10 @@
-// 弾：作る・入れる・動かす・描く（足すものの形）（１０-５）
+// 弾：作る・入れる・動かす・描く（足すものの形）（１０-５ ＋ １０-Ａ：3. だんだん速くなる弾）
+// 持つもの：createBullet・bullets・shootTimer・resetBullets・BULLET_ACCEL
+// 毎回どう変えるか：shoot・updateBullets・collideBullets
+// どう描くか：drawBullets
 
-const BULLET_SPEED = 500;     // 弾の速さ（px/秒）
+const BULLET_SPEED = 500;     // 最初の弾の速さ（px/秒）
+const BULLET_ACCEL = 800;     // だんだん速くなる加速度（px/秒²）
 const BULLET_SIZE = 8;
 const SHOOT_TIME = 0.25;      // 次に撃てるまでの時間（秒）
 
@@ -11,7 +15,10 @@ function createBullet(cx, cy, angle) {
     y: cy - BULLET_SIZE / 2,
     w: BULLET_SIZE,
     h: BULLET_SIZE,
-    vx: Math.cos(angle) * BULLET_SPEED,   // 向き（長さ1）× 速さ
+    dx: Math.cos(angle),        // 向き（長さ1）の x
+    dy: Math.sin(angle),        // 向き（長さ1）の y
+    speed: BULLET_SPEED,        // 今の速さ
+    vx: Math.cos(angle) * BULLET_SPEED,
     vy: Math.sin(angle) * BULLET_SPEED,
     alive: true
   };
@@ -47,12 +54,15 @@ canvas.addEventListener("pointerdown", () => {
   }
 });
 
-// ③ 動かす：全部の弾を進め、画面の外に出た弾は外す
+// ③ 動かす：速さを増やしながら全部の弾を進め、画面の外に出た弾は外す
 function updateBullets(dt) {
   if (shootTimer > 0) {
     shootTimer = shootTimer - dt;
   }
   for (const b of bullets) {
+    b.speed = b.speed + BULLET_ACCEL * dt;
+    b.vx = b.dx * b.speed;
+    b.vy = b.dy * b.speed;
     b.x = b.x + b.vx * dt;
     b.y = b.y + b.vy * dt;
     if (b.x < -20 || b.x > canvas.width + 20 || b.y < -20 || b.y > canvas.height + 20) {

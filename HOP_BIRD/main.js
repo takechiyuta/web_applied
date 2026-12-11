@@ -58,6 +58,7 @@ function update(dt) {
   collideBullets();           // １０-５
   updateChasers(dt);          // １０-６
   collideWithChasers();       // １０-６
+  chasers = chasers.filter((c) => c.alive);
   if (player.hp <= 0) {
     gameState = "gameover";
   }
