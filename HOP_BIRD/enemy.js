@@ -1,4 +1,4 @@
-// 敵：作る・入れる・動かす・描く（ステージごとに見た目が変化）
+// 敵：作る・入れる・動かす・描く（デバッグ文字削除済み）
 
 const MAX_ENEMIES = 6;
 
@@ -6,12 +6,12 @@ function createEnemy(x, vx) {
   return { x: x, y: floor.y - 32, w: 32, h: 32, vx: vx, alive: true };
 }
 
-let enemies = [];
+let enemies = Array.of();
 let spawnTimer = 0;
 let nextSpawn = 2;
 
 function resetEnemies() {
-  enemies = [];
+  enemies = Array.of();
   enemies.push(createEnemy(220, 80));
   enemies.push(createEnemy(460, -100));
 
@@ -141,7 +141,4 @@ function drawEnemies() {
     const eyeX = enemy.vx >= 0 ? enemy.x + 18 : enemy.x + 6;
     ctx.fillRect(eyeX, enemy.y + 13, 6, 6);
   }
-
-  ctx.fillStyle = stageIdx === 4 ? "#1e293b" : "#e8eeff";
-  ctx.fillText("敵 = " + enemies.length, 10, 40);
 }

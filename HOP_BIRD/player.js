@@ -1,4 +1,4 @@
-// プレイヤー：決まった数・今の値・キー・動き・描き方（クリア特典の王冠対応）
+// プレイヤー：決まった数・今の値・キー・動き・描き方（デバッグ文字削除済み）
 
 const GRAVITY = 2000;
 const JUMP_SPEED = 700;
@@ -8,7 +8,7 @@ const FALL_GRAVITY_RATE = 2;
 const MAX_HP = 3;
 const HIT_TIME = 1;
 
-let hasCrown = false;   // 全クリ後にブラウザ更新まで true になり、頭にちっちゃな王冠が付く
+let hasCrown = false;
 
 const player = {
   x: 80, y: 20, w: 32, h: 32,
@@ -118,12 +118,11 @@ function updatePlayer(dt) {
   }
 }
 
-// ちっちゃな王冠を描く関数（プレイヤー＆マップの鳥アイコン共通）
-function drawCrown(cx, topY) {
+function drawCrown(cx, topY, scale = 1) {
   ctx.save();
   ctx.translate(cx, topY);
+  ctx.scale(scale, scale);
 
-  // 黄金の王冠本体（3つの山）
   ctx.fillStyle = "#facc15";
   ctx.strokeStyle = "#854d0e";
   ctx.lineWidth = 1;
@@ -139,7 +138,6 @@ function drawCrown(cx, topY) {
   ctx.fill();
   ctx.stroke();
 
-  // 中央の小さな赤い宝石
   ctx.fillStyle = "#ef4444";
   ctx.fillRect(-1.5, -3.5, 3, 2.5);
 
@@ -158,13 +156,8 @@ function drawPlayer() {
   ctx.scale(player.facing, 1);
   ctx.drawImage(playerImg, sx, sy, FRAME_SIZE, FRAME_SIZE, -player.w / 2, -player.h / 2, player.w, player.h);
 
-  // 全クリ済みなら頭の上にちっちゃく王冠を描く
   if (hasCrown) {
-    drawCrown(2, -player.h / 2 + 2);
+    drawCrown(2, -player.h / 2 + 2, 1);
   }
   ctx.restore();
-
-  ctx.fillStyle = (typeof selectedStage !== "undefined" && selectedStage === 4) ? "#1e293b" : "#e8eeff";
-  ctx.font = "14px monospace";
-  ctx.fillText("vy = " + player.vy.toFixed(0) + "   jumpsLeft = " + player.jumpsLeft + "   state = " + player.state + "   frameIndex = " + player.frameIndex + "   hp = " + player.hp, 10, 20);
 }

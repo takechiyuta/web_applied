@@ -1,4 +1,4 @@
-// 弾：作る・入れる・動かす・描く
+// 弾：作る・入れる・動かす・描く（デバッグ文字削除済み）
 
 const BULLET_SPEED = 500;
 const BULLET_ACCEL = 800;
@@ -20,11 +20,11 @@ function createBullet(cx, cy, angle) {
   };
 }
 
-let bullets = [];
+let bullets = Array.of();
 let shootTimer = 0;
 
 function resetBullets() {
-  bullets = [];
+  bullets = Array.of();
   shootTimer = 0;
 }
 
@@ -91,6 +91,4 @@ function drawBullets() {
   for (const b of bullets) {
     ctx.fillRect(b.x, b.y, b.w, b.h);
   }
-  ctx.fillStyle = (typeof selectedStage !== "undefined" && selectedStage === 4) ? "#1e293b" : "#e8eeff";
-  ctx.fillText("弾 = " + bullets.length, 10, 60);
 }
