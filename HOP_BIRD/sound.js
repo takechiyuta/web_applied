@@ -1,4 +1,5 @@
-// サウンド：ステージごとのBGM（STAGE 1は stage_1_BGM.mp3 / FINAL STAGEは final_bgm.mp3 を再生）
+// サウンド：ステージごとのBGM
+// STAGE 1は stage_1_BGM.mp3 / STAGE 2は stage_2_BGM.mp3 / FINAL STAGEは final_bgm.mp3 を再生
 
 let audioCtx = null;
 let currentBgmKey = "";
@@ -9,6 +10,11 @@ let bgmStep = 0;
 const stage1Audio = new Audio("stage_1_BGM.mp3");
 stage1Audio.loop = true;
 stage1Audio.volume = 0.7;
+
+// ステージ2用の外部音声ファイル（中ボス撃破までループ再生）
+const stage2Audio = new Audio("stage_2_BGM.mp3");
+stage2Audio.loop = true;
+stage2Audio.volume = 0.7;
 
 // 最終ステージ用の外部音声ファイル
 const finalStageAudio = new Audio("final_bgm.mp3");
@@ -276,6 +282,9 @@ function stopBgm() {
   stage1Audio.pause();
   stage1Audio.currentTime = 0;
 
+  stage2Audio.pause();
+  stage2Audio.currentTime = 0;
+
   finalStageAudio.pause();
   finalStageAudio.currentTime = 0;
 
@@ -317,6 +326,20 @@ function updateBgm(state, stageIdx) {
     if (playPromise !== undefined) {
       playPromise.catch(() => {
         startFallbackSynth("stage0");
+      });
+    }
+    return;
+  }
+
+  // ==========================================
+  // STAGE 2（緑の廃墟都市）：stage_2_BGM.mp3 を中ボス撃破まで再生
+  // ==========================================
+  if (nextKey === "stage1") {
+    stage2Audio.currentTime = 0;
+    const playPromise = stage2Audio.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(() => {
+        startFallbackSynth("stage1");
       });
     }
     return;
