@@ -1,4 +1,4 @@
-// 全体の流れ：ゲームの状態を見て、動かす・描く（管理者モード＆撃破ホワイトアウト対応）
+// 全体の流れ：ゲームの状態を見て、動かす・描く（全クリ王冠＆タイトル帰還対応）
 
 let gameState = "title";
 let score = 0;
@@ -27,6 +27,14 @@ function goToMap() {
   gameState = "map";
 }
 
+// 全ステージクリア後に進行をリセットしてタイトルへ戻る
+function returnToTitleAfterClear() {
+  resetEffects();
+  resetMap();
+  isAdminMode = false;
+  gameState = "title";
+}
+
 function activateAdminStageJump(stageIdx) {
   isAdminMode = true;
   unlockedStage = STAGES.length - 1;
@@ -38,6 +46,21 @@ function activateAdminStageJump(stageIdx) {
 
   adminNoticeText = "ADMIN MODE : " + STAGES[stageIdx].name + " へ移動（無敵ON）";
   adminNoticeTimer = 1.8;
+}
+
+function handleAdvanceScreen() {
+  if (gameState === "title") {
+    resetMap();
+    goToMap();
+  } else if (gameState === "clear") {
+    if (selectedStage === STAGES.length - 1) {
+      returnToTitleAfterClear();
+    } else {
+      goToMap();
+    }
+  } else if (gameState === "gameover") {
+    goToMap();
+  }
 }
 
 document.addEventListener("keydown", (e) => {
@@ -57,12 +80,7 @@ document.addEventListener("keydown", (e) => {
   }
 
   if (e.code === "Enter") {
-    if (gameState === "title") {
-      resetMap();
-      goToMap();
-    } else if (gameState === "clear" || gameState === "gameover") {
-      goToMap();
-    }
+    handleAdvanceScreen();
   }
   if (e.code === "KeyP") {
     if (gameState === "play") {
@@ -74,11 +92,8 @@ document.addEventListener("keydown", (e) => {
 });
 
 canvas.addEventListener("pointerdown", () => {
-  if (gameState === "title") {
-    resetMap();
-    goToMap();
-  } else if (gameState === "clear" || gameState === "gameover") {
-    goToMap();
+  if (gameState === "title" || gameState === "clear" || gameState === "gameover") {
+    handleAdvanceScreen();
   }
 });
 
@@ -97,7 +112,6 @@ function update(dt) {
   const prevBottom = player.y + player.h;
   updatePlayer(dt);
 
-  // ボスの撃破演出中は雑魚敵の追加湧きを止める
   const isBossDying = boss && boss.state === "dying";
   if (!isBossDying) {
     spawnEnemies(dt);
@@ -122,12 +136,13 @@ function update(dt) {
     player.hp = MAX_HP;
   }
 
-  // クリア判定：ボス戦なら撃破演出（ホワイトアウト）が完了した瞬間にクリア！
   const curStage = STAGES[selectedStage];
   const isCleared = curStage.isBoss ? (boss && !boss.alive) : (score >= curStage.goal);
 
   if (isCleared) {
-    if (selectedStage === unlockedStage && unlockedStage < STAGES.length - 1) {
+    if (selectedStage === STAGES.length - 1) {
+      hasCrown = true; // 全ステージクリアの証「王冠」を付与！
+    } else if (selectedStage === unlockedStage && unlockedStage < STAGES.length - 1) {
       unlockedStage = unlockedStage + 1;
     }
     resetEffects();
@@ -212,6 +227,10 @@ function draw() {
   if (gameState === "title") {
     drawStage();
     drawMessage("HOP BIRD", "Enter かクリックでワールドマップへ");
+    // 全クリ済みならタイトル画面のメッセージ枠の上にも王冠を表示
+    if (hasCrown) {
+      drawCrown(GAME_WIDTH / 2, 102);
+    }
     drawAdminNotice();
     drawAim();
     ctx.restore();
@@ -243,10 +262,9 @@ function draw() {
   }
   if (gameState === "clear") {
     if (selectedStage === STAGES.length - 1) {
-      // 最終ボス撃破後は真っ白になった余韻の中でクリア表示を出す
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-      drawMessage("ALL STAGES CLEAR!", "神は既に喰らわれ、灰の底より名もなき理が芽吹く");
+      drawMessage("ALL STAGES CLEAR!", "創造神を超え、新たな世界が幕を開けた！ (Enter/クリックでタイトルへ)");
     } else {
       drawMessage("STAGE CLEAR!", "次のエリアへの道が開いた！ Enter/クリックでマップへ");
     }

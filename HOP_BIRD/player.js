@@ -1,4 +1,4 @@
-// プレイヤー：決まった数・今の値・キー・動き・描き方
+// プレイヤー：決まった数・今の値・キー・動き・描き方（クリア特典の王冠対応）
 
 const GRAVITY = 2000;
 const JUMP_SPEED = 700;
@@ -7,6 +7,8 @@ const MAX_JUMPS = 2;
 const FALL_GRAVITY_RATE = 2;
 const MAX_HP = 3;
 const HIT_TIME = 1;
+
+let hasCrown = false;   // 全クリ後にブラウザ更新まで true になり、頭にちっちゃな王冠が付く
 
 const player = {
   x: 80, y: 20, w: 32, h: 32,
@@ -116,6 +118,34 @@ function updatePlayer(dt) {
   }
 }
 
+// ちっちゃな王冠を描く関数（プレイヤー＆マップの鳥アイコン共通）
+function drawCrown(cx, topY) {
+  ctx.save();
+  ctx.translate(cx, topY);
+
+  // 黄金の王冠本体（3つの山）
+  ctx.fillStyle = "#facc15";
+  ctx.strokeStyle = "#854d0e";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-6, 0);
+  ctx.lineTo(-7, -7);
+  ctx.lineTo(-3, -3);
+  ctx.lineTo(0, -8);
+  ctx.lineTo(3, -3);
+  ctx.lineTo(7, -7);
+  ctx.lineTo(6, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 中央の小さな赤い宝石
+  ctx.fillStyle = "#ef4444";
+  ctx.fillRect(-1.5, -3.5, 3, 2.5);
+
+  ctx.restore();
+}
+
 function drawPlayer() {
   const sx = player.frameIndex * FRAME_SIZE;
   const sy = ANIMS[player.state].row * FRAME_SIZE;
@@ -127,6 +157,11 @@ function drawPlayer() {
   ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
   ctx.scale(player.facing, 1);
   ctx.drawImage(playerImg, sx, sy, FRAME_SIZE, FRAME_SIZE, -player.w / 2, -player.h / 2, player.w, player.h);
+
+  // 全クリ済みなら頭の上にちっちゃく王冠を描く
+  if (hasCrown) {
+    drawCrown(2, -player.h / 2 + 2);
+  }
   ctx.restore();
 
   ctx.fillStyle = (typeof selectedStage !== "undefined" && selectedStage === 4) ? "#1e293b" : "#e8eeff";

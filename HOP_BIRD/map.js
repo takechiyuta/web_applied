@@ -213,6 +213,11 @@ function drawMap() {
   const hop = Math.abs(Math.sin(mapTime * 6)) * 5;
   ctx.drawImage(playerImg, 0, 0, FRAME_SIZE, FRAME_SIZE, mapBirdX - 16, mapBirdY - 44 - hop, 32, 32);
 
+  // 全クリ済みならマップ上の鳥にも王冠を表示
+  if (hasCrown) {
+    drawCrown(mapBirdX + 2, mapBirdY - 42 - hop);
+  }
+
   const cur = STAGES[selectedStage];
   const goalText = cur.isBoss ? "目標：創造神を撃破せよ！" : "目標：" + cur.goal + "体撃破";
   ctx.fillStyle = "#0f172a";
