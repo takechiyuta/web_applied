@@ -1,13 +1,11 @@
-// 近づくと追いかけてくる敵：作る・入れる・動かす・描く（１０-６ ＋ HP・体力バー ＋ エフェクト ＋ 再出現）
+// 近づくと追いかけてくる敵：作る・入れる・動かす・描く
 
-const CHASE_SPEED = 90;       // 追いかける速さ（px/秒）
-const SIGHT = 160;            // 見える範囲（この距離より近いと気づく）
+const CHASE_SPEED = 90;
+const SIGHT = 160;
 const CHASER_SIZE = 28;
-const CHASER_MAX_HP = 3;      // 追いかける敵の最大HP
-const CHASER_HIT_TIME = 0.25; // 被弾フラッシュの時間（秒）
-const MAX_CHASERS = 2;        // 同時に出る追いかける敵の最大数
+const CHASER_MAX_HP = 3;
+const CHASER_HIT_TIME = 0.25;
 
-// ① 作る：はじめにいる所（中心）
 function createChaser(cx, cy) {
   return {
     x: cx - CHASER_SIZE / 2,
@@ -22,20 +20,16 @@ function createChaser(cx, cy) {
   };
 }
 
-// ② 入れる
 let chasers = [];
 let chaserSpawnTimer = 0;
 let nextChaserSpawn = 6;
 
-// 最初の値（★ main.js の resetGame から呼ばれる）
 function resetChasers() {
   chasers = [];
-  chasers.push(createChaser(560, 200));
   chaserSpawnTimer = 0;
   nextChaserSpawn = 6;
 }
 
-// 時間で再出現させる（★ main.js の update から呼ばれる）
 function spawnChasers(dt) {
   const limit = STAGES[selectedStage].chasers;
   if (chasers.length >= limit) {
@@ -43,7 +37,7 @@ function spawnChasers(dt) {
   }
   chaserSpawnTimer = chaserSpawnTimer + dt;
   if (chaserSpawnTimer >= nextChaserSpawn) {
-    const spawnX = Math.random() < 0.5 ? 20 : canvas.width - 20;
+    const spawnX = Math.random() < 0.5 ? 20 : GAME_WIDTH - 20;
     const spawnY = 80 + Math.random() * 160;
     chasers.push(createChaser(spawnX, spawnY));
     chaserSpawnTimer = 0;
@@ -51,8 +45,6 @@ function spawnChasers(dt) {
   }
 }
 
-
-// ③ 動かす：プレイヤーまでの距離が見える範囲より近ければ、プレイヤーの方へ進む
 function updateChasers(dt) {
   const pcx = player.x + player.w / 2;
   const pcy = player.y + player.h / 2;
@@ -76,7 +68,6 @@ function updateChasers(dt) {
   chasers = chasers.filter((c) => c.alive);
 }
 
-// 追いかける敵にダメージを与える
 function damageChaser(c, amount = 1) {
   if (!c.alive) {
     return;
@@ -92,7 +83,6 @@ function damageChaser(c, amount = 1) {
   }
 }
 
-// 当たったら：上から踏めばダメージを与え、横や下から当たったらプレイヤーの HP を減らす
 function collideWithChasers(prevBottom) {
   for (const c of chasers) {
     if (!c.alive) {
@@ -104,7 +94,7 @@ function collideWithChasers(prevBottom) {
       damageChaser(c, 1);
       player.vy = -JUMP_SPEED / 2;
     } else if (aabb(player, c) && player.hitTimer <= 0) {
-      player.hp = player.hp - 1;      // ★ player.js の値を書き換える
+      player.hp = player.hp - 1;
       player.hitTimer = HIT_TIME;
       combo = 0;
     }
@@ -112,8 +102,9 @@ function collideWithChasers(prevBottom) {
   chasers = chasers.filter((c) => c.alive);
 }
 
-// ④ 描く：見える範囲の円・敵・体力バー
 function drawChasers() {
+  const stageIdx = (typeof selectedStage !== "undefined") ? selectedStage : 0;
+
   for (const c of chasers) {
     if (!c.alive) {
       continue;
@@ -121,32 +112,40 @@ function drawChasers() {
     const cx = c.x + c.w / 2;
     const cy = c.y + c.h / 2;
 
-    ctx.strokeStyle = "#334155";
+    ctx.strokeStyle = stageIdx === 4 ? "rgba(234, 179, 8, 0.35)" : "rgba(148, 163, 184, 0.35)";
     ctx.beginPath();
     ctx.arc(cx, cy, SIGHT, 0, Math.PI * 2);
     ctx.stroke();
 
+    ctx.fillStyle = c.found ? "#f43f5e" : "#94a3b8";
+    ctx.fillRect(c.x - 8, cy - 4, c.w + 16, 6);
+
     if (c.hitTimer > 0) {
       ctx.fillStyle = "#ffffff";
-    } else if (c.found) {
-      ctx.fillStyle = "#c084fc";
+    } else if (stageIdx === 4) {
+      ctx.fillStyle = c.found ? "#f59e0b" : "#fef08a";
     } else {
-      ctx.fillStyle = "#64748b";
+      ctx.fillStyle = c.found ? "#c084fc" : "#475569";
     }
-    ctx.fillRect(c.x, c.y, c.w, c.h);
+    ctx.beginPath();
+    ctx.arc(cx, cy, c.w / 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.fill();
 
     const barW = c.w;
     const barH = 5;
     const barX = c.x;
-    const barY = c.y - 9;
+    const barY = c.y - 10;
     const ratio = Math.max(0, c.hp / c.maxHp);
 
     ctx.fillStyle = "#1e293b";
     ctx.fillRect(barX, barY, barW, barH);
-
     ctx.fillStyle = ratio > 0.4 ? "#ff6b6b" : "#ffd166";
     ctx.fillRect(barX, barY, barW * ratio, barH);
-
     ctx.strokeStyle = "#e8eeff";
     ctx.lineWidth = 1;
     ctx.strokeRect(barX, barY, barW, barH);

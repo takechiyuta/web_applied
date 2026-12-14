@@ -1,14 +1,15 @@
-// マウス：canvas の上の位置を覚えておく
+// マウス：canvas の上の位置を覚えておく（高精細スケーリング対応）
 
-const mouse = { x: -100, y: -100 };   // 最初は画面の外
+const mouse = { x: -100, y: -100 };
 
 canvas.addEventListener("pointermove", (e) => {
-  const rect = canvas.getBoundingClientRect();   // canvas が、ページのどこにあるか
-  mouse.x = e.clientX - rect.left;               // canvas の左上からの位置に直す
-  mouse.y = e.clientY - rect.top;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = GAME_WIDTH / rect.width;
+  const scaleY = GAME_HEIGHT / rect.height;
+  mouse.x = (e.clientX - rect.left) * scaleX;
+  mouse.y = (e.clientY - rect.top) * scaleY;
 });
 
-// 照準を描く（★ main.js の draw から呼ばれる）
 function drawAim() {
   ctx.strokeStyle = "#ffd166";
   ctx.beginPath();

@@ -1,11 +1,10 @@
-// 弾：作る・入れる・動かす・描く（１０-５ ＋ １０-Ａ：3. だんだん速くなる弾 ＋ エフェクト）
+// 弾：作る・入れる・動かす・描く
 
-const BULLET_SPEED = 500;     // 最初の弾の速さ（px/秒）
-const BULLET_ACCEL = 800;     // だんだん速くなる加速度（px/秒²）
+const BULLET_SPEED = 500;
+const BULLET_ACCEL = 800;
 const BULLET_SIZE = 8;
-const SHOOT_TIME = 0.25;      // 次に撃てるまでの時間（秒）
+const SHOOT_TIME = 0.25;
 
-// ① 作る：中心の位置と、向き（角度）から弾を作る
 function createBullet(cx, cy, angle) {
   return {
     x: cx - BULLET_SIZE / 2,
@@ -21,17 +20,14 @@ function createBullet(cx, cy, angle) {
   };
 }
 
-// ② 入れる
 let bullets = [];
-let shootTimer = 0;   // 次に撃てるまでの残り時間（タイマーの形・続ける）
+let shootTimer = 0;
 
-// 最初の値（★ main.js の resetGame から呼ばれる）
 function resetBullets() {
   bullets = [];
   shootTimer = 0;
 }
 
-// 撃つ：プレイヤーの中心から、マウスの向きに1発
 function shoot() {
   if (shootTimer > 0) {
     return;
@@ -45,14 +41,12 @@ function shoot() {
   shootTimer = SHOOT_TIME;
 }
 
-// プレイ中にクリックしたら撃つ
 canvas.addEventListener("pointerdown", () => {
   if (gameState === "play") {
     shoot();
   }
 });
 
-// ③ 動かす：速さを増やしながら全部の弾を進め、画面の外に出た弾は外す
 function updateBullets(dt) {
   if (shootTimer > 0) {
     shootTimer = shootTimer - dt;
@@ -63,14 +57,13 @@ function updateBullets(dt) {
     b.vy = b.dy * b.speed;
     b.x = b.x + b.vx * dt;
     b.y = b.y + b.vy * dt;
-    if (b.x < -20 || b.x > canvas.width + 20 || b.y < -20 || b.y > canvas.height + 20) {
-      b.alive = false;   // 画面の外
+    if (b.x < -20 || b.x > GAME_WIDTH + 20 || b.y < -20 || b.y > GAME_HEIGHT + 20) {
+      b.alive = false;
     }
   }
   bullets = bullets.filter((b) => b.alive);
 }
 
-// 弾が敵に当たったらダメージ・消去・エフェクト
 function collideBullets() {
   for (const b of bullets) {
     for (const enemy of enemies) {
@@ -93,12 +86,11 @@ function collideBullets() {
   chasers = chasers.filter((c) => c.alive);
 }
 
-// ④ 描く
 function drawBullets() {
   ctx.fillStyle = "#ffd166";
   for (const b of bullets) {
     ctx.fillRect(b.x, b.y, b.w, b.h);
   }
-  ctx.fillStyle = "#e8eeff";
+  ctx.fillStyle = (typeof selectedStage !== "undefined" && selectedStage === 4) ? "#1e293b" : "#e8eeff";
   ctx.fillText("弾 = " + bullets.length, 10, 60);
 }

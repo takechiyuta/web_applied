@@ -1,32 +1,68 @@
-// 全体の流れ：ゲームの状態を見て、動かす・描く
+// 全体の流れ：ゲームの状態を見て、動かす・描く（管理者モード＆撃破ホワイトアウト対応）
 
-let gameState = "title";   // ゲーム全体の状態："title"・"play"・"pause"・"gameover"
-let score = 0;             // 点数
-let combo = 0;             // 連続で倒した数
+let gameState = "title";
+let score = 0;
+let combo = 0;
 
-// ゲームを最初の値に戻す（後から足す値も、ここに足す）
+let isAdminMode = false;
+let adminNoticeTimer = 0;
+let adminNoticeText = "";
+
 function resetGame() {
   resetPlayer();
   resetEnemies();
-  resetShield();             // ９-Ａ
-  resetBars();               // ９-５
-  resetBullets();            // １０-５
-  resetChasers();            // １０-６
-  resetEffects();            // １０-Ａ
+  resetShield();
+  resetBars();
+  resetBullets();
+  resetChasers();
+  resetBoss();
+  resetEffects();
   score = 0;
   combo = 0;
 }
 
-// 始める：最初の値に戻してから、プレイ中にする
-function startGame() {
-  resetGame();
-  gameState = "play";
+function goToMap() {
+  resetEffects();
+  mapInputWait = 0.25;
+  gameState = "map";
 }
 
-// ゲーム全体のキーボードイベント処理
+function activateAdminStageJump(stageIdx) {
+  isAdminMode = true;
+  unlockedStage = STAGES.length - 1;
+  selectedStage = stageIdx;
+  mapBirdX = STAGES[stageIdx].x;
+  mapBirdY = STAGES[stageIdx].y;
+
+  enterSelectedStage();
+
+  adminNoticeText = "ADMIN MODE : " + STAGES[stageIdx].name + " へ移動（無敵ON）";
+  adminNoticeTimer = 1.8;
+}
+
 document.addEventListener("keydown", (e) => {
-  if (e.code === "Enter" && (gameState === "title" || gameState === "gameover")) {
-    startGame();
+  if (e.ctrlKey && e.shiftKey && e.altKey) {
+    const digitMap = {
+      Digit1: 0,
+      Digit2: 1,
+      Digit3: 2,
+      Digit4: 3,
+      Digit5: 4
+    };
+    if (e.code in digitMap) {
+      e.preventDefault();
+      activateAdminStageJump(digitMap[e.code]);
+      return;
+    }
+  }
+
+  if (e.code === "Enter") {
+    if (gameState === "title") {
+      resetMap();
+      goToMap();
+    } else if (gameState === "clear" || gameState === "gameover") {
+      goToMap();
+    }
   }
   if (e.code === "KeyP") {
     if (gameState === "play") {
@@ -37,91 +73,186 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// タイトルとゲームオーバーでは、クリックでも始められる（pointerup にして開始直後の誤射を防ぐ）
-canvas.addEventListener("pointerup", () => {
-  if (gameState === "title" || gameState === "gameover") {
-    startGame();
+canvas.addEventListener("pointerdown", () => {
+  if (gameState === "title") {
+    resetMap();
+    goToMap();
+  } else if (gameState === "clear" || gameState === "gameover") {
+    goToMap();
   }
 });
 
-// 役割ごとの「動かす」関数を呼ぶ
 function update(dt) {
+  if (adminNoticeTimer > 0) {
+    adminNoticeTimer = Math.max(0, adminNoticeTimer - dt);
+  }
+
+  if (gameState === "map") {
+    updateMap(dt);
+    return;
+  }
   if (gameState !== "play") {
-    return;                 // プレイ中でなければ、動かさない
+    return;
   }
   const prevBottom = player.y + player.h;
   updatePlayer(dt);
-  spawnEnemies(dt);
+
+  // ボスの撃破演出中は雑魚敵の追加湧きを止める
+  const isBossDying = boss && boss.state === "dying";
+  if (!isBossDying) {
+    spawnEnemies(dt);
+    spawnChasers(dt);
+  }
+
   updateEnemies(dt);
   collideWithEnemies(prevBottom);
-  updateShield(dt);           // ９-Ａ
-  collideShieldWithEnemies(); // ９-Ａ
-  updateBars(dt);             // ９-５
-  collideWithBars();          // ９-５
-  updateBullets(dt);          // １０-５
-  collideBullets();           // １０-５
-  spawnChasers(dt);           // １０-６
-  updateChasers(dt);          // １０-６
-  collideWithChasers(prevBottom); // １０-６
-  updateEffects(dt);          // １０-Ａ
+  updateShield(dt);
+  collideShieldWithEnemies();
+  updateBars(dt);
+  collideWithBars();
+  updateBullets(dt);
+  collideBullets();
+  updateChasers(dt);
+  collideWithChasers(prevBottom);
+  updateBoss(dt);
+  collideWithBoss(prevBottom);
+  updateEffects(dt);
+
+  if (isAdminMode) {
+    player.hp = MAX_HP;
+  }
+
+  // クリア判定：ボス戦なら撃破演出（ホワイトアウト）が完了した瞬間にクリア！
+  const curStage = STAGES[selectedStage];
+  const isCleared = curStage.isBoss ? (boss && !boss.alive) : (score >= curStage.goal);
+
+  if (isCleared) {
+    if (selectedStage === unlockedStage && unlockedStage < STAGES.length - 1) {
+      unlockedStage = unlockedStage + 1;
+    }
+    resetEffects();
+    gameState = "clear";
+    return;
+  }
+
   if (player.hp <= 0) {
+    resetEffects();
     gameState = "gameover";
   }
 }
 
-// 画面のまん中に文字を書く
 function drawMessage(text, sub) {
+  ctx.fillStyle = "rgba(11, 16, 32, 0.82)";
+  ctx.fillRect(50, 105, GAME_WIDTH - 100, 115);
   ctx.fillStyle = "#e8eeff";
   ctx.textAlign = "center";
-  ctx.font = "32px sans-serif";
-  ctx.fillText(text, canvas.width / 2, 150);
-  ctx.font = "16px sans-serif";
-  ctx.fillText(sub, canvas.width / 2, 190);
-  ctx.textAlign = "left";   // ほかの文字のために戻す
+  ctx.font = "28px sans-serif";
+  ctx.fillText(text, GAME_WIDTH / 2, 150);
+  ctx.font = "15px sans-serif";
+  ctx.fillText(sub, GAME_WIDTH / 2, 190);
+  ctx.textAlign = "left";
   ctx.font = "14px monospace";
 }
 
-// 点数と HP（HUD）
 function drawHud() {
-  ctx.fillStyle = "#e8eeff";
-  ctx.fillText("SCORE " + score, 500, 20);
-  ctx.strokeStyle = "#e8eeff";
-  ctx.strokeRect(500, 30, 120, 12);                                      // HP バーの枠
-  ctx.fillStyle = "#7ef5e1";
-  ctx.fillRect(500, 30, 120 * Math.max(0, player.hp) / MAX_HP, 12);      // HP の分だけ塗る
+  const curStage = STAGES[selectedStage];
+  ctx.fillStyle = selectedStage === 4 ? "#1e293b" : "#e8eeff";
+  if (curStage.isBoss) {
+    ctx.fillText("FINAL STAGE", 495, 20);
+  } else {
+    ctx.fillText("STAGE " + (selectedStage + 1) + "  " + score + " / " + curStage.goal, 470, 20);
+  }
 
-  // 2連続以上なら、コンボ表示を出す
+  ctx.strokeStyle = selectedStage === 4 ? "#1e293b" : "#e8eeff";
+  ctx.strokeRect(500, 30, 120, 12);
+  ctx.fillStyle = isAdminMode ? "#facc15" : "#7ef5e1";
+  ctx.fillRect(500, 30, 120 * Math.max(0, player.hp) / MAX_HP, 12);
+
   if (combo >= 2) {
-    ctx.fillStyle = "#ffd166";
+    ctx.fillStyle = "#f59e0b";
     ctx.fillText(combo + "COMBO!", 500, 62);
+  }
+
+  if (isAdminMode) {
+    ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+    ctx.fillRect(10, GAME_HEIGHT - 28, 175, 20);
+    ctx.fillStyle = "#facc15";
+    ctx.font = "bold 12px monospace";
+    ctx.fillText("ADMIN MODE [Ctrl+Shift+Alt+1~5]", 16, GAME_HEIGHT - 14);
+    ctx.font = "14px monospace";
   }
 }
 
-// 役割ごとの「描く」関数を呼ぶ
-function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+function drawAdminNotice() {
+  if (adminNoticeTimer <= 0) {
+    return;
+  }
   ctx.save();
-  applyScreenShake();
-  drawStage();
+  ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = 2;
+  ctx.fillRect(120, 65, GAME_WIDTH - 240, 34);
+  ctx.strokeRect(120, 65, GAME_WIDTH - 240, 34);
+
+  ctx.fillStyle = "#facc15";
+  ctx.font = "bold 13px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(adminNoticeText, GAME_WIDTH / 2, 87);
+  ctx.restore();
+}
+
+function draw() {
+  resizeCanvas();
+  ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  ctx.save();
+  if (gameState === "play") {
+    applyScreenShake();
+  }
+
   if (gameState === "title") {
-    drawMessage("HOP BIRD", "Enter かクリックで始める");
+    drawStage();
+    drawMessage("HOP BIRD", "Enter かクリックでワールドマップへ");
+    drawAdminNotice();
     drawAim();
     ctx.restore();
-    return;                 // タイトルでは、敵とプレイヤーは描かない
+    return;
   }
-  drawBars();               // ９-５
+
+  if (gameState === "map") {
+    drawMap();
+    drawAdminNotice();
+    drawAim();
+    ctx.restore();
+    return;
+  }
+
+  drawStage();
+  drawBars();
   drawEnemies();
-  drawChasers();            // １０-６
+  drawChasers();
+  drawBoss();
   drawPlayer();
-  drawShield();             // ９-Ａ
-  drawBullets();            // １０-５
-  drawEffects();            // １０-Ａ
+  drawShield();
+  drawBullets();
+  drawEffects();
   drawHud();
+  drawAdminNotice();
+
   if (gameState === "pause") {
     drawMessage("PAUSE", "P でつづける");
   }
+  if (gameState === "clear") {
+    if (selectedStage === STAGES.length - 1) {
+      // 最終ボス撃破後は真っ白になった余韻の中でクリア表示を出す
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+      drawMessage("ALL STAGES CLEAR!", "神は既に喰らわれ、灰の底より名もなき理が芽吹く");
+    } else {
+      drawMessage("STAGE CLEAR!", "次のエリアへの道が開いた！ Enter/クリックでマップへ");
+    }
+  }
   if (gameState === "gameover") {
-    drawMessage("GAME OVER", "SCORE " + score + " Enter かクリックでもう一度");
+    drawMessage("GAME OVER", "Enter かクリックでマップへ戻る");
   }
   drawAim();
   ctx.restore();

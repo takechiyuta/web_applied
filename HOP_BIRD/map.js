@@ -1,37 +1,41 @@
-// ワールドマップ：ステージ選択・移動・描き方
+// ワールドマップ：5つの世界をつなぐステージ選択画面
 
-// ステージの一覧（場所・名前・クリア条件・敵の数・ファイアバーの数・追いかける敵の数）
 const STAGES = [
-  { id: 0, name: "1-1 はじまりの草原",   x: 130, y: 250, goal: 5,  chasers: 0, bars: 0 },
-  { id: 1, name: "1-2 回転の橋",         x: 260, y: 150, goal: 8,  chasers: 1, bars: 1 },
-  { id: 2, name: "1-3 追跡者の森",       x: 400, y: 240, goal: 12, chasers: 2, bars: 1 },
-  { id: 3, name: "1-4 炎と影の砦（BOSS）", x: 520, y: 120, goal: 16, chasers: 2, bars: 2 }
+  { id: 0, name: "STAGE 1 : 木漏れ日の森",       x: 85,  y: 250, goal: 5,  chasers: 0, bars: 0, isBoss: false },
+  { id: 1, name: "STAGE 2 : 緑の廃墟都市",       x: 200, y: 155, goal: 8,  chasers: 1, bars: 1, isBoss: false },
+  { id: 2, name: "STAGE 3 : 路地裏のスラム街",   x: 320, y: 245, goal: 10, chasers: 1, bars: 1, isBoss: false },
+  { id: 3, name: "STAGE 4 : 蒼白い未来都市",     x: 440, y: 155, goal: 14, chasers: 2, bars: 2, isBoss: false },
+  { id: 4, name: "FINAL : 天上の門・創造神戦",   x: 555, y: 105, goal: 1,  chasers: 0, bars: 0, isBoss: true }
 ];
 
-let unlockedStage = 0;   // どこまで進めるか（0 なら 1-1 まで）
-let selectedStage = 0;   // 今カーソルが合っているステージ
+let unlockedStage = 0;
+let selectedStage = 0;
+let mapInputWait = 0;
+let mapTime = 0;
 
-// マップの最初の状態に戻す
+let mapBirdX = STAGES[0].x;
+let mapBirdY = STAGES[0].y;
+
 function resetMap() {
   unlockedStage = 0;
   selectedStage = 0;
+  mapBirdX = STAGES[0].x;
+  mapBirdY = STAGES[0].y;
+  mapInputWait = 0.25;
 }
 
-// 今のステージに合わせて敵・ギミックを配置する
 function setupStageData(stageIndex) {
   const s = STAGES[stageIndex];
 
-  // ファイアバーの数をステージごとに調整
   bars = [];
   if (s.bars >= 1) {
     bars.push(createBar(320, 190, 1.5));
   }
   if (s.bars >= 2) {
-    bars.push(createBar(180, 150, -1.8));
-    bars.push(createBar(460, 150, 1.8));
+    bars.push(createBar(175, 160, -1.7));
+    bars.push(createBar(465, 160, 1.7));
   }
 
-  // 追いかける敵の数をステージごとに調整
   chasers = [];
   if (s.chasers >= 1) {
     chasers.push(createChaser(560, 180));
@@ -39,17 +43,32 @@ function setupStageData(stageIndex) {
   if (s.chasers >= 2) {
     chasers.push(createChaser(80, 140));
   }
+
+  resetBoss();
+  if (s.isBoss) {
+    spawnBoss();
+  }
 }
 
-// マップ上でのキー操作（左右で移動、Enter で決定）
+function updateMap(dt) {
+  mapTime += dt;
+  if (mapInputWait > 0) {
+    mapInputWait = Math.max(0, mapInputWait - dt);
+  }
+
+  const target = STAGES[selectedStage];
+  mapBirdX += (target.x - mapBirdX) * 10 * dt;
+  mapBirdY += (target.y - mapBirdY) * 10 * dt;
+}
+
 document.addEventListener("keydown", (e) => {
-  if (gameState !== "map") {
+  if (gameState !== "map" || mapInputWait > 0) {
     return;
   }
-  if (e.code === "ArrowRight" || e.code === "ArrowUp") {
+  if (e.code === "ArrowRight" || e.code === "ArrowUp" || e.code === "KeyD" || e.code === "KeyW") {
     selectedStage = Math.min(unlockedStage, selectedStage + 1);
   }
-  if (e.code === "ArrowLeft" || e.code === "ArrowDown") {
+  if (e.code === "ArrowLeft" || e.code === "ArrowDown" || e.code === "KeyA" || e.code === "KeyS") {
     selectedStage = Math.max(0, selectedStage - 1);
   }
   if (e.code === "Enter") {
@@ -57,15 +76,14 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// マップ上でのクリック操作（丸をクリックで移動、選択中なら決定）
-canvas.addEventListener("pointerup", () => {
-  if (gameState !== "map") {
+canvas.addEventListener("pointerdown", () => {
+  if (gameState !== "map" || mapInputWait > 0) {
     return;
   }
   for (let i = 0; i <= unlockedStage; i++) {
     const s = STAGES[i];
     const dist = Math.hypot(mouse.x - s.x, mouse.y - s.y);
-    if (dist <= 24) {
+    if (dist <= 26) {
       if (selectedStage === i) {
         enterSelectedStage();
       } else {
@@ -76,92 +94,132 @@ canvas.addEventListener("pointerup", () => {
   }
 });
 
-// 選んだステージを開始する
 function enterSelectedStage() {
   resetGame();
   setupStageData(selectedStage);
   gameState = "play";
 }
 
-// ワールドマップを描く
 function drawMap() {
-  // 海の背景
-  ctx.fillStyle = "#1d4ed8";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const sea = ctx.createLinearGradient(0, 0, GAME_WIDTH, 0);
+  sea.addColorStop(0, "#0284c7");
+  sea.addColorStop(0.75, "#1e3a8a");
+  sea.addColorStop(1, "#fef08a");
+  ctx.fillStyle = sea;
+  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-  // 緑の島（角丸風の大きな地形）
-  ctx.fillStyle = "#15803d";
-  ctx.fillRect(50, 55, 540, 250);
-  ctx.fillStyle = "#22c55e";
-  ctx.fillRect(60, 65, 520, 230);
+  ctx.fillStyle = "#16a34a";
+  ctx.fillRect(30, 55, 125, 250);
+  ctx.fillStyle = "#65a30d";
+  ctx.fillRect(155, 55, 110, 250);
+  ctx.fillStyle = "#3f3f46";
+  ctx.fillRect(265, 55, 110, 250);
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(375, 55, 115, 250);
+  ctx.fillStyle = "#fef9c3";
+  ctx.fillRect(490, 55, 120, 250);
 
-  // 上部のタイトル帯（画像風の黄色い枠）
-  ctx.fillStyle = "#facc15";
-  ctx.fillRect(0, 0, canvas.width, 40);
-  ctx.fillStyle = "#1e293b";
-  ctx.font = "bold 20px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("WORLD 1 : HOP FOREST", canvas.width / 2, 27);
-
-  // ステージをつなぐ砂の道
-  ctx.lineWidth = 14;
-  ctx.strokeStyle = "#fde68a";
+  ctx.fillStyle = "#14532d";
   ctx.beginPath();
-  for (let i = 0; i < STAGES.length; i++) {
-    const s = STAGES[i];
-    if (i === 0) {
-      ctx.moveTo(s.x, s.y);
-    } else {
-      ctx.lineTo(s.x, s.y);
-    }
-  }
+  ctx.arc(75, 130, 24, 0, Math.PI * 2);
+  ctx.arc(105, 145, 20, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#57534e";
+  ctx.fillRect(180, 215, 24, 55);
+  ctx.fillRect(212, 230, 22, 40);
+
+  ctx.fillStyle = "#78350f";
+  ctx.fillRect(295, 125, 45, 30);
+
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillRect(410, 205, 20, 65);
+  ctx.fillRect(438, 190, 24, 80);
+
+  ctx.strokeStyle = "#eab308";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(555, 105, 26 + Math.sin(mapTime * 4) * 3, 0, Math.PI * 2);
   ctx.stroke();
   ctx.lineWidth = 1;
 
-  // 各ステージの地点（丸と鍵マーク）
+  ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+  for (let i = 0; i < 4; i++) {
+    const cx = ((mapTime * (15 + i * 5) + i * 170) % 680) - 20;
+    const cy = 75 + i * 55;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+    ctx.arc(cx + 16, cy + 4, 14, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "#facc15";
+  ctx.fillRect(0, 0, GAME_WIDTH, 40);
+  ctx.fillStyle = "#1e293b";
+  ctx.font = "bold 20px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("WORLD MAP - 創造神への道", GAME_WIDTH / 2, 27);
+
+  for (let i = 0; i < STAGES.length - 1; i++) {
+    const a = STAGES[i];
+    const b = STAGES[i + 1];
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    if (i < unlockedStage) {
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 10;
+      ctx.setLineDash([]);
+    } else {
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([6, 6]);
+    }
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.lineWidth = 1;
+
   for (let i = 0; i < STAGES.length; i++) {
     const s = STAGES[i];
     const isUnlocked = i <= unlockedStage;
 
-    // 外枠
     ctx.fillStyle = "#fef08a";
     ctx.beginPath();
     ctx.arc(s.x, s.y, 18, 0, Math.PI * 2);
     ctx.fill();
 
-    // 中の丸（開放済みは赤・クリア済みは青・未開放は灰色）
     if (!isUnlocked) {
       ctx.fillStyle = "#64748b";
     } else if (i < unlockedStage) {
       ctx.fillStyle = "#38bdf8";
     } else {
-      ctx.fillStyle = "#ef4444";
+      ctx.fillStyle = s.isBoss ? "#eab308" : "#ef4444";
     }
     ctx.beginPath();
     ctx.arc(s.x, s.y, 12, 0, Math.PI * 2);
     ctx.fill();
 
-    // 未開放ステージには鍵マークを描く
     if (!isUnlocked) {
       ctx.fillStyle = "#facc15";
       ctx.fillRect(s.x - 6, s.y - 2, 12, 9);
-      ctx.strokeStyle = "#e2e8f0";
+      ctx.strokeStyle = "#f8fafc";
       ctx.lineWidth = 2;
       ctx.strokeRect(s.x - 4, s.y - 7, 8, 5);
       ctx.lineWidth = 1;
     }
   }
 
-  // 選択中のステージの上にプレイヤー（鳥）のアイコンを置く
-  const cur = STAGES[selectedStage];
-  ctx.drawImage(playerImg, 0, 0, FRAME_SIZE, FRAME_SIZE, cur.x - 16, cur.y - 44, 32, 32);
+  const hop = Math.abs(Math.sin(mapTime * 6)) * 5;
+  ctx.drawImage(playerImg, 0, 0, FRAME_SIZE, FRAME_SIZE, mapBirdX - 16, mapBirdY - 44 - hop, 32, 32);
 
-  // 下部のステージ情報バー
+  const cur = STAGES[selectedStage];
+  const goalText = cur.isBoss ? "目標：創造神を撃破せよ！" : "目標：" + cur.goal + "体撃破";
   ctx.fillStyle = "#0f172a";
-  ctx.fillRect(0, 315, canvas.width, 45);
+  ctx.fillRect(0, 315, GAME_WIDTH, 45);
   ctx.fillStyle = "#e8eeff";
-  ctx.font = "15px sans-serif";
-  ctx.fillText(cur.name + " （目標：" + cur.goal + "体撃破）  [←→ / クリックで移動・Enterで出発]", canvas.width / 2, 343);
+  ctx.font = "14px sans-serif";
+  ctx.fillText(cur.name + "（" + goalText + "）  [WASD / クリックで選択・Enterで出発]", GAME_WIDTH / 2, 343);
   ctx.textAlign = "left";
   ctx.font = "14px monospace";
 }
