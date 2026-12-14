@@ -18,6 +18,12 @@ function spawnMidBoss(stageIdx) {
   midBossSpawned = true;
   rootAttacks = Array.of();
   mechDebris = Array.of();
+
+  // どのステージでも中ボス出現と同時にファイアバーを消去する
+  if (typeof bars !== "undefined") {
+    bars = [];
+  }
+
   triggerShake(0.3, 7);
 
   if (stageIdx === 0) {
