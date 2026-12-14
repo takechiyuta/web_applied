@@ -1,11 +1,16 @@
-// サウンド：ステージごとのBGM（最終ステージは音声ファイル final_bgm.mp3 を再生）
+// サウンド：ステージごとのBGM（STAGE 1は stage_1_BGM.mp3 / FINAL STAGEは final_bgm.mp3 を再生）
 
 let audioCtx = null;
 let currentBgmKey = "";
 let bgmTimerId = null;
 let bgmStep = 0;
 
-// 最終ステージ用の外部音声ファイル（Sunoで作成した曲）
+// ステージ1用の外部音声ファイル（中ボス撃破までループ再生）
+const stage1Audio = new Audio("stage_1_BGM.mp3");
+stage1Audio.loop = true;
+stage1Audio.volume = 0.7;
+
+// 最終ステージ用の外部音声ファイル
 const finalStageAudio = new Audio("final_bgm.mp3");
 finalStageAudio.loop = true;
 finalStageAudio.volume = 0.7;
@@ -47,7 +52,7 @@ function playTone(midi, duration, type = "triangle", volume = 0.06) {
   osc.stop(now + duration);
 }
 
-// バックアップ用オーケストラ音源（final_bgm.mp3 が見つからない場合に使用）
+// バックアップ用オーケストラ音源
 function playOrchestraStrings(midiNotes, duration, volume = 0.032) {
   if (!audioCtx) return;
   const now = audioCtx.currentTime;
@@ -211,6 +216,25 @@ const FINAL_ORCHESTRA = {
   )
 };
 
+function startFallbackSynth(trackKey) {
+  if (!audioCtx || audioCtx.state !== "running") {
+    return;
+  }
+  const track = BGM_TRACKS[trackKey];
+  if (!track) {
+    return;
+  }
+  const vol = track.type === "sawtooth" || track.type === "square" ? 0.035 : 0.065;
+
+  bgmTimerId = setInterval(() => {
+    const note = track.notes[bgmStep % track.notes.length];
+    if (note > 0) {
+      playTone(note, (track.tempo / 1000) * 0.9, track.type, vol);
+    }
+    bgmStep += 1;
+  }, track.tempo);
+}
+
 function startFallbackOrchestra() {
   const orch = FINAL_ORCHESTRA;
   const stepSec = orch.stepMs / 1000;
@@ -249,8 +273,12 @@ function stopBgm() {
     clearInterval(bgmTimerId);
     bgmTimerId = null;
   }
+  stage1Audio.pause();
+  stage1Audio.currentTime = 0;
+
   finalStageAudio.pause();
   finalStageAudio.currentTime = 0;
+
   currentBgmKey = "";
 }
 
@@ -265,6 +293,7 @@ function updateBgm(state, stageIdx) {
   } else if (state === "play") {
     nextKey = "stage" + stageIdx;
   } else {
+    // クリア・ポーズ・ゲームオーバーになったらBGMを停止
     if (currentBgmKey !== "") {
       stopBgm();
     }
@@ -280,14 +309,27 @@ function updateBgm(state, stageIdx) {
   bgmStep = 0;
 
   // ==========================================
-  // FINAL STAGE（創造神戦）：final_bgm.mp3 を最初から再生！
+  // STAGE 1（木漏れ日の森）：stage_1_BGM.mp3 を中ボス撃破まで再生
+  // ==========================================
+  if (nextKey === "stage0") {
+    stage1Audio.currentTime = 0;
+    const playPromise = stage1Audio.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(() => {
+        startFallbackSynth("stage0");
+      });
+    }
+    return;
+  }
+
+  // ==========================================
+  // FINAL STAGE（創造神戦）：final_bgm.mp3 を再生
   // ==========================================
   if (nextKey === "stage4") {
     finalStageAudio.currentTime = 0;
     const playPromise = finalStageAudio.play();
     if (playPromise !== undefined) {
       playPromise.catch(() => {
-        // ファイルが見つからない場合は自動オーケストラを再生
         startFallbackOrchestra();
       });
     }
@@ -295,24 +337,7 @@ function updateBgm(state, stageIdx) {
   }
 
   // ==========================================
-  // 通常ステージのBGM再生
+  // その他のステージ・タイトル・マップのBGM再生
   // ==========================================
-  if (!audioCtx || audioCtx.state !== "running") {
-    return;
-  }
-
-  const track = BGM_TRACKS[nextKey];
-  if (!track) {
-    return;
-  }
-
-  const vol = track.type === "sawtooth" || track.type === "square" ? 0.035 : 0.065;
-
-  bgmTimerId = setInterval(() => {
-    const note = track.notes[bgmStep % track.notes.length];
-    if (note > 0) {
-      playTone(note, (track.tempo / 1000) * 0.9, track.type, vol);
-    }
-    bgmStep += 1;
-  }, track.tempo);
+  startFallbackSynth(nextKey);
 }
