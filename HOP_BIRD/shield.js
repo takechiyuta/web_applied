@@ -41,9 +41,18 @@ function collideShieldWithEnemies() {
       enemy.alive = false;
       score = score + 1;    // 点数を足す（★ main.js の score を書き換える）
       combo = combo + 1;    // コンボを足す（★ main.js の combo を書き換える）
+      spawnHitEffect(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, "#38bdf8");
     }
   }
   enemies = enemies.filter((enemy) => enemy.alive);
+
+  // 近づいてくる敵（chaser）にも盾が当たるようにする
+  for (const c of chasers) {
+    if (c.alive && c.hitTimer <= 0 && aabb(shield, c)) {
+      damageChaser(c, 1);
+    }
+  }
+  chasers = chasers.filter((c) => c.alive);
 }
 
 // どう描くか：盾を描く（★ main.js の draw から呼ばれる）

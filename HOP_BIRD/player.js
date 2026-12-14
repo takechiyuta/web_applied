@@ -44,7 +44,7 @@ const ANIMS = {
 const keys = {};
 document.addEventListener("keydown", (e) => {
   keys[e.code] = true;
-  if (e.code === "Space" && player.jumpsLeft > 0) {
+  if (e.code === "Space" && !e.repeat && player.jumpsLeft > 0) {
     player.vy = -JUMP_SPEED;
     player.jumpsLeft = player.jumpsLeft - 1;
   }
@@ -91,6 +91,7 @@ function updatePlayer(dt) {
     player.vx = -MOVE_SPEED;
   }
   player.x = player.x + player.vx * dt;
+  player.x = Math.max(0, Math.min(canvas.width - player.w, player.x));
 
   // 向き：動いているときだけ変える（止まったら、最後の向きのまま）
   if (player.vx > 0) {
@@ -128,18 +129,17 @@ function updatePlayer(dt) {
 
 // プレイヤーを描く（★ main.js の draw から呼ばれる）
 function drawPlayer() {
-  if (player.hitTimer > 0) {
-    ctx.globalAlpha = 0.4;   // 当たらない時間は、半透明で描く
-  }
   const sx = player.frameIndex * FRAME_SIZE;
   const sy = ANIMS[player.state].row * FRAME_SIZE;
 
   ctx.save();
+  if (player.hitTimer > 0) {
+    ctx.globalAlpha = 0.4;   // 当たらない時間は、半透明で描く
+  }
   ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
   ctx.scale(player.facing, 1);
   ctx.drawImage(playerImg, sx, sy, FRAME_SIZE, FRAME_SIZE, -player.w / 2, -player.h / 2, player.w, player.h);
   ctx.restore();
-  ctx.globalAlpha = 1;       // 半透明を元に戻す
 
   ctx.fillStyle = "#e8eeff";
   ctx.font = "14px monospace";

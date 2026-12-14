@@ -47,6 +47,7 @@ function collideWithBars() {
       if (aabb(player, ball)) {
         player.hp = player.hp - 1;      // ★ player.js の値を書き換える
         player.hitTimer = HIT_TIME;
+        combo = 0;
         return;
       }
     }

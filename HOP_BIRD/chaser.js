@@ -1,10 +1,11 @@
-// 近づくと追いかけてくる敵：作る・入れる・動かす・描く（１０-６ ＋ HP・体力バー ＋ エフェクト）
+// 近づくと追いかけてくる敵：作る・入れる・動かす・描く（１０-６ ＋ HP・体力バー ＋ エフェクト ＋ 再出現）
 
 const CHASE_SPEED = 90;       // 追いかける速さ（px/秒）
 const SIGHT = 160;            // 見える範囲（この距離より近いと気づく）
 const CHASER_SIZE = 28;
 const CHASER_MAX_HP = 3;      // 追いかける敵の最大HP
-const CHASER_HIT_TIME = 0.2;  // 被弾フラッシュの時間（秒）
+const CHASER_HIT_TIME = 0.25; // 被弾フラッシュの時間（秒）
+const MAX_CHASERS = 2;        // 同時に出る追いかける敵の最大数
 
 // ① 作る：はじめにいる所（中心）
 function createChaser(cx, cy) {
@@ -23,12 +24,33 @@ function createChaser(cx, cy) {
 
 // ② 入れる
 let chasers = [];
+let chaserSpawnTimer = 0;
+let nextChaserSpawn = 6;
 
 // 最初の値（★ main.js の resetGame から呼ばれる）
 function resetChasers() {
   chasers = [];
   chasers.push(createChaser(560, 200));
+  chaserSpawnTimer = 0;
+  nextChaserSpawn = 6;
 }
+
+// 時間で再出現させる（★ main.js の update から呼ばれる）
+function spawnChasers(dt) {
+  const limit = STAGES[selectedStage].chasers;
+  if (chasers.length >= limit) {
+    return;
+  }
+  chaserSpawnTimer = chaserSpawnTimer + dt;
+  if (chaserSpawnTimer >= nextChaserSpawn) {
+    const spawnX = Math.random() < 0.5 ? 20 : canvas.width - 20;
+    const spawnY = 80 + Math.random() * 160;
+    chasers.push(createChaser(spawnX, spawnY));
+    chaserSpawnTimer = 0;
+    nextChaserSpawn = 6 + Math.random() * 4;
+  }
+}
+
 
 // ③ 動かす：プレイヤーまでの距離が見える範囲より近ければ、プレイヤーの方へ進む
 function updateChasers(dt) {
@@ -70,19 +92,24 @@ function damageChaser(c, amount = 1) {
   }
 }
 
-// 当たったら HP を減らす（８-１と同じ）
-function collideWithChasers() {
-  if (player.hitTimer > 0) {
-    return;
-  }
+// 当たったら：上から踏めばダメージを与え、横や下から当たったらプレイヤーの HP を減らす
+function collideWithChasers(prevBottom) {
   for (const c of chasers) {
-    if (c.alive && aabb(player, c)) {
+    if (!c.alive) {
+      continue;
+    }
+    const isStomping = aabb(player, c) && player.vy > 0 && prevBottom <= c.y + 10;
+
+    if (isStomping) {
+      damageChaser(c, 1);
+      player.vy = -JUMP_SPEED / 2;
+    } else if (aabb(player, c) && player.hitTimer <= 0) {
       player.hp = player.hp - 1;      // ★ player.js の値を書き換える
       player.hitTimer = HIT_TIME;
       combo = 0;
-      return;
     }
   }
+  chasers = chasers.filter((c) => c.alive);
 }
 
 // ④ 描く：見える範囲の円・敵・体力バー

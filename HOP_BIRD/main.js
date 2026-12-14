@@ -9,6 +9,7 @@ function resetGame() {
   resetPlayer();
   resetEnemies();
   resetShield();             // ９-Ａ
+  resetBars();               // ９-５
   resetBullets();            // １０-５
   resetChasers();            // １０-６
   resetEffects();            // １０-Ａ
@@ -36,8 +37,8 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// タイトルとゲームオーバーでは、クリックでも始められる
-canvas.addEventListener("pointerdown", () => {
+// タイトルとゲームオーバーでは、クリックでも始められる（pointerup にして開始直後の誤射を防ぐ）
+canvas.addEventListener("pointerup", () => {
   if (gameState === "title" || gameState === "gameover") {
     startGame();
   }
@@ -55,10 +56,13 @@ function update(dt) {
   collideWithEnemies(prevBottom);
   updateShield(dt);           // ９-Ａ
   collideShieldWithEnemies(); // ９-Ａ
+  updateBars(dt);             // ９-５
+  collideWithBars();          // ９-５
   updateBullets(dt);          // １０-５
   collideBullets();           // １０-５
+  spawnChasers(dt);           // １０-６
   updateChasers(dt);          // １０-６
-  collideWithChasers();       // １０-６
+  collideWithChasers(prevBottom); // １０-６
   updateEffects(dt);          // １０-Ａ
   if (player.hp <= 0) {
     gameState = "gameover";
@@ -82,9 +86,9 @@ function drawHud() {
   ctx.fillStyle = "#e8eeff";
   ctx.fillText("SCORE " + score, 500, 20);
   ctx.strokeStyle = "#e8eeff";
-  ctx.strokeRect(500, 30, 120, 12);                       // HP バーの枠
+  ctx.strokeRect(500, 30, 120, 12);                                      // HP バーの枠
   ctx.fillStyle = "#7ef5e1";
-  ctx.fillRect(500, 30, 120 * player.hp / MAX_HP, 12);   // HP の分だけ塗る
+  ctx.fillRect(500, 30, 120 * Math.max(0, player.hp) / MAX_HP, 12);      // HP の分だけ塗る
 
   // 2連続以上なら、コンボ表示を出す
   if (combo >= 2) {
@@ -105,6 +109,7 @@ function draw() {
     ctx.restore();
     return;                 // タイトルでは、敵とプレイヤーは描かない
   }
+  drawBars();               // ９-５
   drawEnemies();
   drawChasers();            // １０-６
   drawPlayer();
