@@ -1,9 +1,14 @@
-// サウンド：ステージごとのBGM（最終ステージは重厚なシンフォニック・オーケストラ風）
+// サウンド：ステージごとのBGM（最終ステージは音声ファイル final_bgm.mp3 を再生）
 
 let audioCtx = null;
 let currentBgmKey = "";
 let bgmTimerId = null;
 let bgmStep = 0;
+
+// 最終ステージ用の外部音声ファイル（Sunoで作成した曲）
+const finalStageAudio = new Audio("final_bgm.mp3");
+finalStageAudio.loop = true;
+finalStageAudio.volume = 0.7;
 
 function initAudio() {
   if (!audioCtx) {
@@ -21,7 +26,6 @@ function midiToFreq(midi) {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
-// 通常ステージ用のシンプルな音色
 function playTone(midi, duration, type = "triangle", volume = 0.06) {
   if (!audioCtx || midi <= 0) {
     return;
@@ -43,11 +47,7 @@ function playTone(midi, duration, type = "triangle", volume = 0.06) {
   osc.stop(now + duration);
 }
 
-// ==========================================
-// オーケストラ専用音源（重厚な弦楽・ブラス・ティンパニ）
-// ==========================================
-
-// 1. 弦楽アンサンブル（複数の音をわずかにズラして重ね、ホールの広がりと厚みを出す）
+// バックアップ用オーケストラ音源（final_bgm.mp3 が見つからない場合に使用）
 function playOrchestraStrings(midiNotes, duration, volume = 0.032) {
   if (!audioCtx) return;
   const now = audioCtx.currentTime;
@@ -57,7 +57,6 @@ function playOrchestraStrings(midiNotes, duration, volume = 0.032) {
 
   const masterGain = audioCtx.createGain();
   masterGain.gain.setValueAtTime(0.001, now);
-  // 弦楽器らしい滑らかな立ち上がり（アタック）と余韻
   masterGain.gain.linearRampToValueAtTime(volume, now + 0.14);
   masterGain.gain.setValueAtTime(volume * 0.85, now + duration * 0.7);
   masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.25);
@@ -65,7 +64,7 @@ function playOrchestraStrings(midiNotes, duration, volume = 0.032) {
   filter.connect(masterGain);
   masterGain.connect(audioCtx.destination);
 
-  const detunes = Array.of(-8, 0, 8); // コーラス効果でオーケストラの厚みを再現
+  const detunes = Array.of(-8, 0, 8);
   for (const midi of midiNotes) {
     if (midi <= 0) continue;
     const freq = midiToFreq(midi);
@@ -81,7 +80,6 @@ function playOrchestraStrings(midiNotes, duration, volume = 0.032) {
   }
 }
 
-// 2. 勇壮なブラス（金管楽器）・主旋律リード
 function playOrchestraBrass(midi, duration, volume = 0.055) {
   if (!audioCtx || midi <= 0) return;
   const now = audioCtx.currentTime;
@@ -89,7 +87,6 @@ function playOrchestraBrass(midi, duration, volume = 0.055) {
 
   const filter = audioCtx.createBiquadFilter();
   filter.type = "lowpass";
-  // 吹き始めに明るく開き、少し落ち着く金管楽器特有のフィルター動き
   filter.frequency.setValueAtTime(600, now);
   filter.frequency.exponentialRampToValueAtTime(2400, now + 0.09);
   filter.frequency.exponentialRampToValueAtTime(1600, now + duration);
@@ -115,7 +112,6 @@ function playOrchestraBrass(midi, duration, volume = 0.055) {
   }
 }
 
-// 3. ティンパニ＆重低音バス（臨場感を生む大太鼓の鼓動）
 function playTimpani(midi, volume = 0.14) {
   if (!audioCtx || midi <= 0) return;
   const now = audioCtx.currentTime;
@@ -125,7 +121,6 @@ function playTimpani(midi, volume = 0.14) {
   const gain = audioCtx.createGain();
 
   osc.type = "sine";
-  // 打撃の瞬間に少し高い音から一気に低い音へ沈み込むティンパニの物理特性
   osc.frequency.setValueAtTime(freq * 1.45, now);
   osc.frequency.exponentialRampToValueAtTime(freq, now + 0.07);
 
@@ -139,9 +134,6 @@ function playTimpani(midi, volume = 0.14) {
   osc.stop(now + 0.6);
 }
 
-// ==========================================
-// ステージごとのトラック定義
-// ==========================================
 const BGM_TRACKS = {
   title: {
     tempo: 220,
@@ -175,42 +167,28 @@ const BGM_TRACKS = {
   }
 };
 
-// ==========================================
-// FINAL STAGE 専用：大空と神戦を描くシンフォニック・オーケストラ楽譜（64ステップ循環）
-// ==========================================
 const FINAL_ORCHESTRA = {
-  stepMs: 165, // 1ステップ 0.165秒（壮大かつ疾走感のあるテンポ）
-  // 8ステップごとに切り替わるドラマチックな弦楽和音（Dm → Bb → C → Am → Bb → Gm → Asus4 → A）
+  stepMs: 165,
   chords: Array.of(
-    Array.of(50, 57, 62, 65), // Dm
-    Array.of(46, 53, 58, 62), // Bb
-    Array.of(48, 55, 60, 64), // C
-    Array.of(45, 52, 57, 60), // Am
-    Array.of(46, 53, 58, 62), // Bb
-    Array.of(43, 50, 55, 58), // Gm
-    Array.of(45, 52, 57, 62), // Asus4
-    Array.of(45, 52, 57, 61)  // A
+    Array.of(50, 57, 62, 65),
+    Array.of(46, 53, 58, 62),
+    Array.of(48, 55, 60, 64),
+    Array.of(45, 52, 57, 60),
+    Array.of(46, 53, 58, 62),
+    Array.of(43, 50, 55, 58),
+    Array.of(45, 52, 57, 62),
+    Array.of(45, 52, 57, 61)
   ),
-  // 勇壮に駆け上がるブラス主旋律（64ステップ）
   melody: Array.of(
-    // 1小節目 (Dm)
     62, 0, 69, 0, 70, 0, 69, 67,
-    // 2小節目 (Bb)
     65, 0, 0, 62, 65, 67, 69, 0,
-    // 3小節目 (C)
     67, 0, 72, 0, 74, 0, 72, 70,
-    // 4小節目 (Am)
     69, 0, 0, 0, 64, 67, 69, 72,
-    // 5小節目 (Bb) - 感情が高まるクライマックス上昇
     74, 0, 0, 72, 74, 76, 77, 0,
-    // 6小節目 (Gm)
     76, 0, 74, 0, 72, 0, 70, 69,
-    // 7小節目 (Asus4)
     69, 0, 0, 0, 67, 0, 69, 0,
-    // 8小節目 (A) - 決戦の決意を込めた着地
     69, 0, 0, 0, 0, 0, 64, 67
   ),
-  // 疾走感を生む裏の弦楽アルペジオ（16分刻み）
   ostinato: Array.of(
     50, 57, 62, 57, 50, 57, 62, 57,
     46, 53, 58, 53, 46, 53, 58, 53,
@@ -221,7 +199,6 @@ const FINAL_ORCHESTRA = {
     45, 52, 57, 52, 45, 52, 57, 52,
     45, 52, 57, 61, 64, 61, 57, 52
   ),
-  // ティンパニの重低音リズム（1が打撃）
   timpani: Array.of(
     38, 0, 0, 38, 38, 0, 38, 0,
     34, 0, 0, 34, 34, 0, 34, 0,
@@ -234,19 +211,51 @@ const FINAL_ORCHESTRA = {
   )
 };
 
+function startFallbackOrchestra() {
+  const orch = FINAL_ORCHESTRA;
+  const stepSec = orch.stepMs / 1000;
+
+  const tickOrchestra = () => {
+    const idx = bgmStep % 64;
+    if (idx % 8 === 0) {
+      const chordIdx = Math.floor(idx / 8);
+      playOrchestraStrings(orch.chords[chordIdx], stepSec * 8, 0.032);
+    }
+    const ostNote = orch.ostinato[idx];
+    if (ostNote > 0) {
+      playTone(ostNote, stepSec * 0.85, "triangle", 0.045);
+    }
+    const melNote = orch.melody[idx];
+    if (melNote > 0) {
+      let holdSteps = 1;
+      while (idx + holdSteps < 64 && orch.melody[idx + holdSteps] === 0 && holdSteps < 4) {
+        holdSteps += 1;
+      }
+      playOrchestraBrass(melNote, stepSec * holdSteps * 0.95, 0.052);
+    }
+    const timpNote = orch.timpani[idx];
+    if (timpNote > 0) {
+      playTimpani(timpNote, 0.14);
+    }
+    bgmStep += 1;
+  };
+
+  tickOrchestra();
+  bgmTimerId = setInterval(tickOrchestra, orch.stepMs);
+}
+
 function stopBgm() {
   if (bgmTimerId !== null) {
     clearInterval(bgmTimerId);
     bgmTimerId = null;
   }
+  finalStageAudio.pause();
+  finalStageAudio.currentTime = 0;
   currentBgmKey = "";
 }
 
 function updateBgm(state, stageIdx) {
   initAudio();
-  if (!audioCtx || audioCtx.state !== "running") {
-    return;
-  }
 
   let nextKey = "";
   if (state === "title") {
@@ -271,55 +280,27 @@ function updateBgm(state, stageIdx) {
   bgmStep = 0;
 
   // ==========================================
-  // FINAL STAGE（創造神戦）のシンフォニック・オーケストラ再生
+  // FINAL STAGE（創造神戦）：final_bgm.mp3 を最初から再生！
   // ==========================================
   if (nextKey === "stage4") {
-    const orch = FINAL_ORCHESTRA;
-    const stepSec = orch.stepMs / 1000;
-
-    const tickOrchestra = () => {
-      const idx = bgmStep % 64;
-
-      // 8ステップごとに重厚な弦楽和音を鳴らす
-      if (idx % 8 === 0) {
-        const chordIdx = Math.floor(idx / 8);
-        playOrchestraStrings(orch.chords[chordIdx], stepSec * 8, 0.032);
-      }
-
-      // 疾走感のある弦楽オスティナート（刻み）
-      const ostNote = orch.ostinato[idx];
-      if (ostNote > 0) {
-        playTone(ostNote, stepSec * 0.85, "triangle", 0.045);
-      }
-
-      // 勇壮なブラス主旋律
-      const melNote = orch.melody[idx];
-      if (melNote > 0) {
-        // 次のステップが休符（0）なら長く伸ばして歌わせる
-        let holdSteps = 1;
-        while (idx + holdSteps < 64 && orch.melody[idx + holdSteps] === 0 && holdSteps < 4) {
-          holdSteps += 1;
-        }
-        playOrchestraBrass(melNote, stepSec * holdSteps * 0.95, 0.052);
-      }
-
-      // ティンパニの重低音
-      const timpNote = orch.timpani[idx];
-      if (timpNote > 0) {
-        playTimpani(timpNote, 0.14);
-      }
-
-      bgmStep += 1;
-    };
-
-    tickOrchestra();
-    bgmTimerId = setInterval(tickOrchestra, orch.stepMs);
+    finalStageAudio.currentTime = 0;
+    const playPromise = finalStageAudio.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(() => {
+        // ファイルが見つからない場合は自動オーケストラを再生
+        startFallbackOrchestra();
+      });
+    }
     return;
   }
 
   // ==========================================
   // 通常ステージのBGM再生
   // ==========================================
+  if (!audioCtx || audioCtx.state !== "running") {
+    return;
+  }
+
   const track = BGM_TRACKS[nextKey];
   if (!track) {
     return;
