@@ -13,8 +13,8 @@ let selectedStage = 0;
 let mapInputWait = 0;
 let mapTime = 0;
 
-let mapBirdX = STAGES[0].x;
-let mapBirdY = STAGES[0].y;
+let mapBirdX = 85;
+let mapBirdY = 250;
 
 function resetMap() {
   unlockedStage = 0;
@@ -27,7 +27,7 @@ function resetMap() {
 function setupStageData(stageIndex) {
   const s = STAGES[stageIndex];
 
-  bars = [];
+  bars = new Array();
   if (s.bars >= 1) {
     bars.push(createBar(320, 190, 1.5));
   }
@@ -36,7 +36,7 @@ function setupStageData(stageIndex) {
     bars.push(createBar(465, 160, 1.7));
   }
 
-  chasers = [];
+  chasers = new Array();
   if (s.chasers >= 1) {
     chasers.push(createChaser(560, 180));
   }
@@ -44,6 +44,7 @@ function setupStageData(stageIndex) {
     chasers.push(createChaser(80, 140));
   }
 
+  resetMidBoss();
   resetBoss();
   if (s.isBoss) {
     spawnBoss();
@@ -169,15 +170,15 @@ function drawMap() {
     if (i < unlockedStage) {
       ctx.strokeStyle = "#fde68a";
       ctx.lineWidth = 10;
-      ctx.setLineDash([]);
+      ctx.setLineDash(new Array());
     } else {
       ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
       ctx.lineWidth = 4;
-      ctx.setLineDash([6, 6]);
+      ctx.setLineDash(new Array(6, 6));
     }
     ctx.stroke();
   }
-  ctx.setLineDash([]);
+  ctx.setLineDash(new Array());
   ctx.lineWidth = 1;
 
   for (let i = 0; i < STAGES.length; i++) {
@@ -213,13 +214,12 @@ function drawMap() {
   const hop = Math.abs(Math.sin(mapTime * 6)) * 5;
   ctx.drawImage(playerImg, 0, 0, FRAME_SIZE, FRAME_SIZE, mapBirdX - 16, mapBirdY - 44 - hop, 32, 32);
 
-  // 全クリ済みならマップ上の鳥にも王冠を表示
   if (hasCrown) {
     drawCrown(mapBirdX + 2, mapBirdY - 42 - hop);
   }
 
   const cur = STAGES[selectedStage];
-  const goalText = cur.isBoss ? "目標：創造神を撃破せよ！" : "目標：" + cur.goal + "体撃破";
+  const goalText = cur.isBoss ? "目標：創造神を撃破せよ！" : "中ボス出現：" + cur.goal + "体撃破";
   ctx.fillStyle = "#0f172a";
   ctx.fillRect(0, 315, GAME_WIDTH, 45);
   ctx.fillStyle = "#e8eeff";

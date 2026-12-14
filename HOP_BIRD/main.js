@@ -1,4 +1,4 @@
-// 全体の流れ：ゲームの状態を見て、動かす・描く（全クリ王冠＆タイトル帰還対応）
+// 全体の流れ：ゲームの状態を見て、動かす・描く（中ボス出現＆撃破クリア対応）
 
 let gameState = "title";
 let score = 0;
@@ -15,6 +15,7 @@ function resetGame() {
   resetBars();
   resetBullets();
   resetChasers();
+  resetMidBoss();
   resetBoss();
   resetEffects();
   score = 0;
@@ -27,7 +28,6 @@ function goToMap() {
   gameState = "map";
 }
 
-// 全ステージクリア後に進行をリセットしてタイトルへ戻る
 function returnToTitleAfterClear() {
   resetEffects();
   resetMap();
@@ -112,8 +112,17 @@ function update(dt) {
   const prevBottom = player.y + player.h;
   updatePlayer(dt);
 
+  const curStage = STAGES[selectedStage];
   const isBossDying = boss && boss.state === "dying";
-  if (!isBossDying) {
+
+  // 通常ステージで目標撃破数に達したら中ボスを召喚！
+  if (!curStage.isBoss && !midBossSpawned && score >= curStage.goal) {
+    spawnMidBoss(selectedStage);
+  }
+
+  // 中ボス戦中・ラスボス撃破演出中は雑魚敵の追加湧きを抑える
+  const isMidBossActive = midBoss && midBoss.alive;
+  if (!isBossDying && !isMidBossActive) {
     spawnEnemies(dt);
     spawnChasers(dt);
   }
@@ -128,6 +137,8 @@ function update(dt) {
   collideBullets();
   updateChasers(dt);
   collideWithChasers(prevBottom);
+  updateMidBoss(dt);
+  collideWithMidBoss(prevBottom);
   updateBoss(dt);
   collideWithBoss(prevBottom);
   updateEffects(dt);
@@ -136,12 +147,14 @@ function update(dt) {
     player.hp = MAX_HP;
   }
 
-  const curStage = STAGES[selectedStage];
-  const isCleared = curStage.isBoss ? (boss && !boss.alive) : (score >= curStage.goal);
+  // クリア判定：最終ステージは創造神撃破、通常ステージは中ボス撃破！
+  const isCleared = curStage.isBoss
+    ? (boss && !boss.alive)
+    : (midBossSpawned && midBoss && !midBoss.alive);
 
   if (isCleared) {
     if (selectedStage === STAGES.length - 1) {
-      hasCrown = true; // 全ステージクリアの証「王冠」を付与！
+      hasCrown = true;
     } else if (selectedStage === unlockedStage && unlockedStage < STAGES.length - 1) {
       unlockedStage = unlockedStage + 1;
     }
@@ -174,6 +187,8 @@ function drawHud() {
   ctx.fillStyle = selectedStage === 4 ? "#1e293b" : "#e8eeff";
   if (curStage.isBoss) {
     ctx.fillText("FINAL STAGE", 495, 20);
+  } else if (midBossSpawned) {
+    ctx.fillText("STAGE " + (selectedStage + 1) + "  BOSS BATTLE", 455, 20);
   } else {
     ctx.fillText("STAGE " + (selectedStage + 1) + "  " + score + " / " + curStage.goal, 470, 20);
   }
@@ -227,7 +242,6 @@ function draw() {
   if (gameState === "title") {
     drawStage();
     drawMessage("HOP BIRD", "Enter かクリックでワールドマップへ");
-    // 全クリ済みならタイトル画面のメッセージ枠の上にも王冠を表示
     if (hasCrown) {
       drawCrown(GAME_WIDTH / 2, 102);
     }
@@ -249,6 +263,7 @@ function draw() {
   drawBars();
   drawEnemies();
   drawChasers();
+  drawMidBoss();
   drawBoss();
   drawPlayer();
   drawShield();
@@ -266,7 +281,7 @@ function draw() {
       ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
       drawMessage("ALL STAGES CLEAR!", "創造神を超え、新たな世界が幕を開けた！ (Enter/クリックでタイトルへ)");
     } else {
-      drawMessage("STAGE CLEAR!", "次のエリアへの道が開いた！ Enter/クリックでマップへ");
+      drawMessage("STAGE CLEAR!", "中ボスを撃破した！ Enter/クリックでマップへ");
     }
   }
   if (gameState === "gameover") {
