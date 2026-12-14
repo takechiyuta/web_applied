@@ -279,13 +279,13 @@ function draw() {
     if (selectedStage === STAGES.length - 1) {
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-      drawMessage("ALL STAGES CLEAR!", "創造神を超え、新たな世界が幕を開けた！ (Enter/クリックでタイトルへ)");
+      drawMessage("ALL STAGES CLEAR!", "The world turns. (Enter)");
     } else {
-      drawMessage("STAGE CLEAR!", "中ボスを撃破した！ Enter/クリックでマップへ");
+      drawMessage("STAGE CLEAR!", "Not yet—it’s not over yet, is it? (Enter)");
     }
   }
   if (gameState === "gameover") {
-    drawMessage("GAME OVER", "Enter かクリックでマップへ戻る");
+    drawMessage("GAME OVER", "Enter");
   }
   drawAim();
   ctx.restore();
