@@ -1,308 +1,151 @@
-// サウンド：ステージごとのBGM
-// STAGE 1は stage_1_BGM.mp3 / STAGE 2は stage_2_BGM.mp3 / FINAL STAGEは final_bgm.mp3 を再生
+// サウンド：ステージごとのBGM・効果音（SE）・マスター音量管理・フェードアウト対応
 
-let audioCtx = null;
 let currentBgmKey = "";
-let bgmTimerId = null;
-let bgmStep = 0;
+let fadeIntervalId = null;
 
-// ステージ1用の外部音声ファイル（中ボス撃破までループ再生）
+// 保存された音量を読み込み（初期値 0.7）
+let masterVolume = (() => {
+  const saved = localStorage.getItem("hopbird_volume");
+  return saved !== null ? Math.max(0, Math.min(1, parseFloat(saved))) : 0.7;
+})();
+
+const titleBgmAudio = new Audio("Title_BGM.mp3");
+titleBgmAudio.loop = true;
+titleBgmAudio.volume = masterVolume;
+
 const stage1Audio = new Audio("stage_1_BGM.mp3");
 stage1Audio.loop = true;
-stage1Audio.volume = 0.7;
+stage1Audio.volume = masterVolume;
 
-// ステージ2用の外部音声ファイル（中ボス撃破までループ再生）
 const stage2Audio = new Audio("stage_2_BGM.mp3");
 stage2Audio.loop = true;
-stage2Audio.volume = 0.7;
+stage2Audio.volume = masterVolume;
 
-// 最終ステージ用の外部音声ファイル
 const finalStageAudio = new Audio("final_bgm.mp3");
 finalStageAudio.loop = true;
-finalStageAudio.volume = 0.7;
+finalStageAudio.volume = masterVolume;
+
+const ALL_BGM_AUDIOS = [titleBgmAudio, stage1Audio, stage2Audio, finalStageAudio];
+
+// ==========================================
+// ★★★ 効果音（SE）の設定・微調整エリア ★★★
+// ==========================================
+// 1. ステージ2中ボス（泥濘の鋼鉄巨兵）落下SE
+const mechDropSeAudio = new Audio("stage_2_Boss_BGM.mp3");
+const MECH_DROP_SE_VOLUME_RATE = 1.0;
+const MECH_DROP_SE_START_SEC = 0.0;
+
+// 2. 選択肢カーソル移動・決定時のSE
+// ※ファイル名を変えた場合はここの文字列を書き換えてください
+const selectSeAudio = new Audio("sentakusi_SE.mp3");
+const SELECT_SE_VOLUME_RATE = 0.95;
+
+function playSelectSe() {
+  if (masterVolume <= 0) {
+    return;
+  }
+  selectSeAudio.pause();
+  selectSeAudio.currentTime = 0;
+  selectSeAudio.volume = Math.max(0, Math.min(1, masterVolume * SELECT_SE_VOLUME_RATE));
+  selectSeAudio.play().catch(() => {});
+}
+
+function playMechDropSe() {
+  if (masterVolume <= 0) {
+    return;
+  }
+  mechDropSeAudio.pause();
+  mechDropSeAudio.currentTime = MECH_DROP_SE_START_SEC;
+  mechDropSeAudio.volume = Math.max(0, Math.min(1, masterVolume * MECH_DROP_SE_VOLUME_RATE));
+  mechDropSeAudio.play().catch(() => {});
+}
+
+function stopAllSe() {
+  mechDropSeAudio.pause();
+  mechDropSeAudio.currentTime = 0;
+}
+// ==========================================
+
+function setMasterVolume(val) {
+  masterVolume = Math.max(0, Math.min(1, val));
+  if (fadeIntervalId === null) {
+    for (const a of ALL_BGM_AUDIOS) {
+      a.volume = masterVolume;
+    }
+  }
+  mechDropSeAudio.volume = Math.max(0, Math.min(1, masterVolume * MECH_DROP_SE_VOLUME_RATE));
+  selectSeAudio.volume = Math.max(0, Math.min(1, masterVolume * SELECT_SE_VOLUME_RATE));
+  localStorage.setItem("hopbird_volume", String(masterVolume));
+}
 
 function initAudio() {
-  if (!audioCtx) {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (AudioContextClass) {
-      audioCtx = new AudioContextClass();
-    }
+  if (currentBgmKey === "title_menu" && titleBgmAudio.paused && fadeIntervalId === null) {
+    titleBgmAudio.volume = masterVolume;
+    titleBgmAudio.play().catch(() => {});
   }
-  if (audioCtx && audioCtx.state === "suspended") {
-    audioCtx.resume();
-  }
-}
-
-function midiToFreq(midi) {
-  return 440 * Math.pow(2, (midi - 69) / 12);
-}
-
-function playTone(midi, duration, type = "triangle", volume = 0.06) {
-  if (!audioCtx || midi <= 0) {
-    return;
-  }
-  const now = audioCtx.currentTime;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-
-  osc.type = type;
-  osc.frequency.setValueAtTime(midiToFreq(midi), now);
-
-  gain.gain.setValueAtTime(volume, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-
-  osc.start(now);
-  osc.stop(now + duration);
-}
-
-// バックアップ用オーケストラ音源
-function playOrchestraStrings(midiNotes, duration, volume = 0.032) {
-  if (!audioCtx) return;
-  const now = audioCtx.currentTime;
-  const filter = audioCtx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(1400, now);
-
-  const masterGain = audioCtx.createGain();
-  masterGain.gain.setValueAtTime(0.001, now);
-  masterGain.gain.linearRampToValueAtTime(volume, now + 0.14);
-  masterGain.gain.setValueAtTime(volume * 0.85, now + duration * 0.7);
-  masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.25);
-
-  filter.connect(masterGain);
-  masterGain.connect(audioCtx.destination);
-
-  const detunes = Array.of(-8, 0, 8);
-  for (const midi of midiNotes) {
-    if (midi <= 0) continue;
-    const freq = midiToFreq(midi);
-    for (const dt of detunes) {
-      const osc = audioCtx.createOscillator();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(freq, now);
-      osc.detune.setValueAtTime(dt, now);
-      osc.connect(filter);
-      osc.start(now);
-      osc.stop(now + duration + 0.3);
-    }
-  }
-}
-
-function playOrchestraBrass(midi, duration, volume = 0.055) {
-  if (!audioCtx || midi <= 0) return;
-  const now = audioCtx.currentTime;
-  const freq = midiToFreq(midi);
-
-  const filter = audioCtx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(600, now);
-  filter.frequency.exponentialRampToValueAtTime(2400, now + 0.09);
-  filter.frequency.exponentialRampToValueAtTime(1600, now + duration);
-
-  const gain = audioCtx.createGain();
-  gain.gain.setValueAtTime(0.001, now);
-  gain.gain.linearRampToValueAtTime(volume, now + 0.06);
-  gain.gain.setValueAtTime(volume * 0.9, now + duration * 0.8);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.15);
-
-  filter.connect(gain);
-  gain.connect(audioCtx.destination);
-
-  const detunes = Array.of(-5, 5);
-  for (const dt of detunes) {
-    const osc = audioCtx.createOscillator();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(freq, now);
-    osc.detune.setValueAtTime(dt, now);
-    osc.connect(filter);
-    osc.start(now);
-    osc.stop(now + duration + 0.2);
-  }
-}
-
-function playTimpani(midi, volume = 0.14) {
-  if (!audioCtx || midi <= 0) return;
-  const now = audioCtx.currentTime;
-  const freq = midiToFreq(midi);
-
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(freq * 1.45, now);
-  osc.frequency.exponentialRampToValueAtTime(freq, now + 0.07);
-
-  gain.gain.setValueAtTime(volume, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
-
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-
-  osc.start(now);
-  osc.stop(now + 0.6);
-}
-
-const BGM_TRACKS = {
-  title: {
-    tempo: 220,
-    type: "triangle",
-    notes: Array.of(72, 76, 79, 84, 79, 76, 74, 77, 81, 86, 81, 77, 72, 76, 79, 84)
-  },
-  map: {
-    tempo: 200,
-    type: "triangle",
-    notes: Array.of(67, 72, 76, 74, 72, 69, 67, 0, 69, 74, 77, 76, 74, 71, 72, 0)
-  },
-  stage0: {
-    tempo: 185,
-    type: "triangle",
-    notes: Array.of(72, 74, 76, 79, 76, 74, 72, 0, 74, 76, 79, 81, 79, 76, 74, 0)
-  },
-  stage1: {
-    tempo: 210,
-    type: "sine",
-    notes: Array.of(69, 72, 76, 74, 72, 69, 68, 0, 69, 72, 77, 76, 74, 71, 69, 0)
-  },
-  stage2: {
-    tempo: 170,
-    type: "square",
-    notes: Array.of(52, 52, 55, 52, 58, 57, 55, 52, 50, 50, 53, 50, 57, 55, 53, 50)
-  },
-  stage3: {
-    tempo: 145,
-    type: "sawtooth",
-    notes: Array.of(60, 67, 72, 75, 60, 67, 72, 75, 58, 65, 70, 74, 58, 65, 70, 74)
-  }
-};
-
-const FINAL_ORCHESTRA = {
-  stepMs: 165,
-  chords: Array.of(
-    Array.of(50, 57, 62, 65),
-    Array.of(46, 53, 58, 62),
-    Array.of(48, 55, 60, 64),
-    Array.of(45, 52, 57, 60),
-    Array.of(46, 53, 58, 62),
-    Array.of(43, 50, 55, 58),
-    Array.of(45, 52, 57, 62),
-    Array.of(45, 52, 57, 61)
-  ),
-  melody: Array.of(
-    62, 0, 69, 0, 70, 0, 69, 67,
-    65, 0, 0, 62, 65, 67, 69, 0,
-    67, 0, 72, 0, 74, 0, 72, 70,
-    69, 0, 0, 0, 64, 67, 69, 72,
-    74, 0, 0, 72, 74, 76, 77, 0,
-    76, 0, 74, 0, 72, 0, 70, 69,
-    69, 0, 0, 0, 67, 0, 69, 0,
-    69, 0, 0, 0, 0, 0, 64, 67
-  ),
-  ostinato: Array.of(
-    50, 57, 62, 57, 50, 57, 62, 57,
-    46, 53, 58, 53, 46, 53, 58, 53,
-    48, 55, 60, 55, 48, 55, 60, 55,
-    45, 52, 57, 52, 45, 52, 57, 52,
-    46, 53, 58, 53, 46, 53, 58, 53,
-    43, 50, 55, 50, 43, 50, 55, 50,
-    45, 52, 57, 52, 45, 52, 57, 52,
-    45, 52, 57, 61, 64, 61, 57, 52
-  ),
-  timpani: Array.of(
-    38, 0, 0, 38, 38, 0, 38, 0,
-    34, 0, 0, 34, 34, 0, 34, 0,
-    36, 0, 0, 36, 36, 0, 36, 0,
-    33, 0, 0, 33, 33, 0, 33, 0,
-    34, 0, 0, 34, 34, 0, 34, 0,
-    31, 0, 0, 31, 31, 0, 31, 0,
-    33, 0, 0, 33, 33, 0, 33, 33,
-    33, 0, 33, 0, 33, 33, 33, 33
-  )
-};
-
-function startFallbackSynth(trackKey) {
-  if (!audioCtx || audioCtx.state !== "running") {
-    return;
-  }
-  const track = BGM_TRACKS[trackKey];
-  if (!track) {
-    return;
-  }
-  const vol = track.type === "sawtooth" || track.type === "square" ? 0.035 : 0.065;
-
-  bgmTimerId = setInterval(() => {
-    const note = track.notes[bgmStep % track.notes.length];
-    if (note > 0) {
-      playTone(note, (track.tempo / 1000) * 0.9, track.type, vol);
-    }
-    bgmStep += 1;
-  }, track.tempo);
-}
-
-function startFallbackOrchestra() {
-  const orch = FINAL_ORCHESTRA;
-  const stepSec = orch.stepMs / 1000;
-
-  const tickOrchestra = () => {
-    const idx = bgmStep % 64;
-    if (idx % 8 === 0) {
-      const chordIdx = Math.floor(idx / 8);
-      playOrchestraStrings(orch.chords[chordIdx], stepSec * 8, 0.032);
-    }
-    const ostNote = orch.ostinato[idx];
-    if (ostNote > 0) {
-      playTone(ostNote, stepSec * 0.85, "triangle", 0.045);
-    }
-    const melNote = orch.melody[idx];
-    if (melNote > 0) {
-      let holdSteps = 1;
-      while (idx + holdSteps < 64 && orch.melody[idx + holdSteps] === 0 && holdSteps < 4) {
-        holdSteps += 1;
-      }
-      playOrchestraBrass(melNote, stepSec * holdSteps * 0.95, 0.052);
-    }
-    const timpNote = orch.timpani[idx];
-    if (timpNote > 0) {
-      playTimpani(timpNote, 0.14);
-    }
-    bgmStep += 1;
-  };
-
-  tickOrchestra();
-  bgmTimerId = setInterval(tickOrchestra, orch.stepMs);
 }
 
 function stopBgm() {
-  if (bgmTimerId !== null) {
-    clearInterval(bgmTimerId);
-    bgmTimerId = null;
+  if (fadeIntervalId !== null) {
+    clearInterval(fadeIntervalId);
+    fadeIntervalId = null;
   }
-  stage1Audio.pause();
-  stage1Audio.currentTime = 0;
-
-  stage2Audio.pause();
-  stage2Audio.currentTime = 0;
-
-  finalStageAudio.pause();
-  finalStageAudio.currentTime = 0;
-
+  for (const a of ALL_BGM_AUDIOS) {
+    a.pause();
+    a.currentTime = 0;
+    a.volume = masterVolume;
+  }
+  stopAllSe();
   currentBgmKey = "";
 }
 
+function fadeOutBgm(durationMs = 340) {
+  if (fadeIntervalId !== null) {
+    return;
+  }
+
+  const playingAudios = ALL_BGM_AUDIOS.filter((a) => !a.paused && a.volume > 0);
+  if (playingAudios.length === 0) {
+    stopBgm();
+    return;
+  }
+
+  const steps = 14;
+  const stepTime = Math.max(15, Math.floor(durationMs / steps));
+  const initialVolumes = playingAudios.map((a) => a.volume);
+  let currentStep = 0;
+
+  fadeIntervalId = setInterval(() => {
+    currentStep += 1;
+    const ratio = Math.max(0, 1 - currentStep / steps);
+    for (let i = 0; i < playingAudios.length; i++) {
+      playingAudios[i].volume = initialVolumes[i] * ratio;
+    }
+    if (currentStep >= steps) {
+      stopBgm();
+    }
+  }, stepTime);
+}
+
+function getAudioForKey(key) {
+  if (key === "title_menu") return titleBgmAudio;
+  if (key === "stage0") return stage1Audio;
+  if (key === "stage1") return stage2Audio;
+  if (key === "stage4") return finalStageAudio;
+  return null;
+}
+
 function updateBgm(state, stageIdx) {
-  initAudio();
+  if (state === "loading" || fadeIntervalId !== null) {
+    return;
+  }
 
   let nextKey = "";
-  if (state === "title") {
-    nextKey = "title";
-  } else if (state === "map") {
-    nextKey = "map";
-  } else if (state === "play") {
+  if (state === "title" || state === "save_select" || state === "option" || state === "map") {
+    nextKey = "title_menu";
+  } else if (state === "play" || state === "clear" || state === "pause") {
     nextKey = "stage" + stageIdx;
   } else {
-    // クリア・ポーズ・ゲームオーバーになったらBGMを停止
     if (currentBgmKey !== "") {
       stopBgm();
     }
@@ -310,57 +153,21 @@ function updateBgm(state, stageIdx) {
   }
 
   if (nextKey === currentBgmKey) {
+    const targetAudio = getAudioForKey(nextKey);
+    if (targetAudio && targetAudio.paused) {
+      targetAudio.volume = masterVolume;
+      targetAudio.play().catch(() => {});
+    }
     return;
   }
 
   stopBgm();
   currentBgmKey = nextKey;
-  bgmStep = 0;
 
-  // ==========================================
-  // STAGE 1（木漏れ日の森）：stage_1_BGM.mp3 を中ボス撃破まで再生
-  // ==========================================
-  if (nextKey === "stage0") {
-    stage1Audio.currentTime = 0;
-    const playPromise = stage1Audio.play();
-    if (playPromise !== undefined) {
-      playPromise.catch(() => {
-        startFallbackSynth("stage0");
-      });
-    }
-    return;
+  const nextAudio = getAudioForKey(nextKey);
+  if (nextAudio) {
+    nextAudio.volume = masterVolume;
+    nextAudio.currentTime = 0;
+    nextAudio.play().catch(() => {});
   }
-
-  // ==========================================
-  // STAGE 2（緑の廃墟都市）：stage_2_BGM.mp3 を中ボス撃破まで再生
-  // ==========================================
-  if (nextKey === "stage1") {
-    stage2Audio.currentTime = 0;
-    const playPromise = stage2Audio.play();
-    if (playPromise !== undefined) {
-      playPromise.catch(() => {
-        startFallbackSynth("stage1");
-      });
-    }
-    return;
-  }
-
-  // ==========================================
-  // FINAL STAGE（創造神戦）：final_bgm.mp3 を再生
-  // ==========================================
-  if (nextKey === "stage4") {
-    finalStageAudio.currentTime = 0;
-    const playPromise = finalStageAudio.play();
-    if (playPromise !== undefined) {
-      playPromise.catch(() => {
-        startFallbackOrchestra();
-      });
-    }
-    return;
-  }
-
-  // ==========================================
-  // その他のステージ・タイトル・マップのBGM再生
-  // ==========================================
-  startFallbackSynth(nextKey);
 }

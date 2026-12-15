@@ -1,4 +1,4 @@
-// ワールドマップ：5つの世界をつなぐステージ選択画面
+// ワールドマップ：5つの世界をつなぐステージ選択画面 ＋ セーブデータ連携
 
 const STAGES = [
   { id: 0, name: "STAGE 1 : 木漏れ日の森",       x: 85,  y: 250, goal: 5,  chasers: 0, bars: 0, isBoss: false },
@@ -8,6 +8,10 @@ const STAGES = [
   { id: 4, name: "FINAL : 天上の門・創造神戦",   x: 555, y: 105, goal: 1,  chasers: 0, bars: 0, isBoss: true }
 ];
 
+const SAVE_STORAGE_KEY = "hopbird_save_slots_v1";
+const SAVE_SLOT_COUNT = 3;
+
+let activeSaveSlot = 0;
 let unlockedStage = 0;
 let selectedStage = 0;
 let mapInputWait = 0;
@@ -15,6 +19,73 @@ let mapTime = 0;
 
 let mapBirdX = 85;
 let mapBirdY = 250;
+
+function loadAllSaveSlots() {
+  try {
+    const raw = localStorage.getItem(SAVE_STORAGE_KEY);
+    if (!raw) {
+      return [null, null, null];
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [null, null, null];
+    }
+    return [parsed[0] || null, parsed[1] || null, parsed[2] || null];
+  } catch (e) {
+    return [null, null, null];
+  }
+}
+
+function writeSaveSlot(slotIdx) {
+  if (slotIdx < 0 || slotIdx >= SAVE_SLOT_COUNT) {
+    return;
+  }
+  const slots = loadAllSaveSlots();
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const dateStr = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+  slots[slotIdx] = {
+    unlockedStage: unlockedStage,
+    hasCrown: hasCrown,
+    updatedAt: dateStr
+  };
+  localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(slots));
+}
+
+function deleteAllSaveSlots() {
+  localStorage.removeItem(SAVE_STORAGE_KEY);
+  hasCrown = false;
+  unlockedStage = 0;
+  selectedStage = 0;
+}
+
+function startNewGameInSlot(slotIdx) {
+  activeSaveSlot = slotIdx;
+  unlockedStage = 0;
+  selectedStage = 0;
+  hasCrown = false;
+  mapBirdX = STAGES[0].x;
+  mapBirdY = STAGES[0].y;
+  mapInputWait = 0.25;
+  writeSaveSlot(slotIdx);
+}
+
+function loadGameFromSlot(slotIdx) {
+  const slots = loadAllSaveSlots();
+  const data = slots[slotIdx];
+  if (!data) {
+    return false;
+  }
+  activeSaveSlot = slotIdx;
+  unlockedStage = Math.max(0, Math.min(STAGES.length - 1, data.unlockedStage || 0));
+  selectedStage = unlockedStage;
+  hasCrown = Boolean(data.hasCrown);
+  mapBirdX = STAGES[selectedStage].x;
+  mapBirdY = STAGES[selectedStage].y;
+  mapInputWait = 0.25;
+  return true;
+}
 
 function resetMap() {
   unlockedStage = 0;
@@ -27,7 +98,7 @@ function resetMap() {
 function setupStageData(stageIndex) {
   const s = STAGES[stageIndex];
 
-  bars = new Array();
+  bars = [];
   if (s.bars >= 1) {
     bars.push(createBar(320, 190, 1.5));
   }
@@ -36,7 +107,7 @@ function setupStageData(stageIndex) {
     bars.push(createBar(465, 160, 1.7));
   }
 
-  chasers = new Array();
+  chasers = [];
   if (s.chasers >= 1) {
     chasers.push(createChaser(560, 180));
   }
@@ -66,6 +137,9 @@ document.addEventListener("keydown", (e) => {
   if (gameState !== "map" || mapInputWait > 0) {
     return;
   }
+  if (typeof fadeMode !== "undefined" && fadeMode === "out") {
+    return;
+  }
   if (e.code === "ArrowRight" || e.code === "ArrowUp" || e.code === "KeyD" || e.code === "KeyW") {
     selectedStage = Math.min(unlockedStage, selectedStage + 1);
   }
@@ -75,10 +149,18 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "Enter") {
     enterSelectedStage();
   }
+  if (e.code === "Escape" || e.code === "KeyT") {
+    if (typeof returnToTitle === "function") {
+      returnToTitle(false);
+    }
+  }
 });
 
 canvas.addEventListener("pointerdown", () => {
   if (gameState !== "map" || mapInputWait > 0) {
+    return;
+  }
+  if (typeof fadeMode !== "undefined" && fadeMode === "out") {
     return;
   }
   for (let i = 0; i <= unlockedStage; i++) {
@@ -95,10 +177,18 @@ canvas.addEventListener("pointerdown", () => {
   }
 });
 
+// 全ステージ共通：ステージ選択 → 画面＆音楽フェードアウト → ロード画面 → ステージ開始
 function enterSelectedStage() {
-  resetGame();
-  setupStageData(selectedStage);
-  gameState = "play";
+  if (typeof initAudio === "function") {
+    initAudio();
+  }
+  if (typeof startLoadingTransition === "function") {
+    startLoadingTransition("play");
+  } else {
+    resetGame();
+    setupStageData(selectedStage);
+    gameState = "play";
+  }
 }
 
 function drawMap() {
@@ -159,7 +249,7 @@ function drawMap() {
   ctx.fillStyle = "#1e293b";
   ctx.font = "bold 20px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("WORLD MAP - 創造神への道", GAME_WIDTH / 2, 27);
+  ctx.fillText(`WORLD MAP - 創造神への道  [DATA ${activeSaveSlot + 1}]`, GAME_WIDTH / 2, 27);
 
   for (let i = 0; i < STAGES.length - 1; i++) {
     const a = STAGES[i];
@@ -170,15 +260,15 @@ function drawMap() {
     if (i < unlockedStage) {
       ctx.strokeStyle = "#fde68a";
       ctx.lineWidth = 10;
-      ctx.setLineDash(new Array());
+      ctx.setLineDash([]);
     } else {
       ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
       ctx.lineWidth = 4;
-      ctx.setLineDash(new Array(6, 6));
+      ctx.setLineDash([6, 6]);
     }
     ctx.stroke();
   }
-  ctx.setLineDash(new Array());
+  ctx.setLineDash([]);
   ctx.lineWidth = 1;
 
   for (let i = 0; i < STAGES.length; i++) {
@@ -224,7 +314,7 @@ function drawMap() {
   ctx.fillRect(0, 315, GAME_WIDTH, 45);
   ctx.fillStyle = "#e8eeff";
   ctx.font = "14px sans-serif";
-  ctx.fillText(cur.name + "（" + goalText + "）  [WASD / クリックで選択・Enterで出発]", GAME_WIDTH / 2, 343);
+  ctx.fillText(cur.name + "（" + goalText + "）  [WASD/クリック:選択・Enter:出発・T:タイトル]", GAME_WIDTH / 2, 343);
   ctx.textAlign = "left";
   ctx.font = "14px monospace";
 }

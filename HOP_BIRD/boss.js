@@ -1,4 +1,4 @@
-// 創造神ボス：18秒の降臨ムービー（羽で目を隠して降下 → 翼をバサッと広げ咆哮＆画面揺れ）
+// 創造神ボス：18秒の降臨ムービー（6枚の多層羽翼で目を隠して降下 → 翼をバサッと広げ咆哮＆画面揺れ）
 
 const BOSS_MAX_HP = 35;
 const BOSS_HIT_TIME = 0.15;
@@ -6,15 +6,15 @@ const ORB_COUNT = 24;
 const SPEAR_SPEED = 480;
 
 let boss = null;
-let bossBullets = Array.of();
-let bossOrbs = Array.of();
-let roarWaves = Array.of();   // 咆哮の衝撃波リング
+let bossBullets = [];
+let bossOrbs = [];
+let roarWaves = [];
 
 function resetBoss() {
   boss = null;
-  bossBullets = Array.of();
-  bossOrbs = Array.of();
-  roarWaves = Array.of();
+  bossBullets = [];
+  bossOrbs = [];
+  roarWaves = [];
 }
 
 function spawnBoss() {
@@ -29,26 +29,27 @@ function spawnBoss() {
     maxHp: BOSS_MAX_HP,
     hitTimer: 0,
     wingTime: 0,
-    wingOpenRatio: 0,          // 0 = 羽をたたんで中心の目を完全に隠している / 1 = 全開
-    state: "entering",         // "entering"（18秒ムービー） → "battle"（戦闘） → "dying"（撃破演出）
+    wingOpenRatio: 0,
+    state: "entering", // "entering" | "battle" | "dying"
     enterTimer: 0,
     roared: false,
     dyingTimer: 0,
     whiteAlpha: 0,
+    exploded: false,
     attackTimer: 1.0,
     volleyCount: 0,
     volleyInterval: 0,
     alive: true
   };
-  bossBullets = Array.of();
-  roarWaves = Array.of();
+  bossBullets = [];
+  roarWaves = [];
 
-  bossOrbs = Array.of();
+  bossOrbs = [];
   for (let i = 0; i < ORB_COUNT; i++) {
     bossOrbs.push({
       angle: (Math.PI * 2 * i) / ORB_COUNT,
-      radiusX: 75 + (i % 3) * 18,
-      radiusY: 45 + (i % 2) * 15,
+      radiusX: 78 + (i % 3) * 18,
+      radiusY: 46 + (i % 2) * 15,
       speed: 2.5 + (i % 3) * 0.4,
       size: 4 + (i % 3) * 1.5,
       cooldown: 0
@@ -75,7 +76,6 @@ function updateBoss(dt) {
     }
   }
 
-  // 咆哮の衝撃波リングの更新
   for (const rw of roarWaves) {
     rw.radius += 580 * dt;
     rw.alpha -= 1.15 * dt;
@@ -86,54 +86,50 @@ function updateBoss(dt) {
   roarWaves = roarWaves.filter((rw) => rw.alive);
 
   // ==========================================
-  // 1. 約18秒間の降臨ムービー演出（曲の盛り上がり18秒に完全同期）
+  // 1. 18秒間の降臨ムービー演出
   // ==========================================
   if (boss.state === "entering") {
     boss.enterTimer += dt;
     const t = boss.enterTimer;
 
-    // 0.0秒〜11.0秒：羽を固くたたんで中心の目を隠したまま、天上からゆっくり神々しく降下
     if (t < 11.0) {
       const progress = t / 11.0;
       const ease = 1 - Math.pow(1 - progress, 2);
       boss.y = -140 + (boss.targetY - (-140)) * ease;
       boss.wingOpenRatio = 0;
 
-      if (Math.random() < 0.45) {
+      if (Math.random() < 0.45 && typeof spawnSparks === "function") {
         const bcx = boss.x + boss.w / 2 + (Math.random() - 0.5) * 120;
         const bcy = boss.y + boss.h / 2 + (Math.random() - 0.5) * 90;
         spawnSparks(bcx, bcy, 2, "#fef08a");
       }
-    }
-    // 11.0秒〜15.5秒：定位置で静止し、覚醒の溜め（羽がわずかに震え、光の粒が集まる）
-    else if (t < 15.5) {
+    } else if (t < 15.5) {
       boss.y = boss.targetY + Math.sin(t * 25) * 1.5;
       boss.wingOpenRatio = 0.04 + Math.sin(t * 18) * 0.02;
 
-      if (Math.random() < 0.7) {
+      if (Math.random() < 0.7 && typeof spawnSparks === "function") {
         const bcx = boss.x + boss.w / 2 + (Math.random() - 0.5) * 160;
         const bcy = boss.y + boss.h / 2 + (Math.random() - 0.5) * 120;
         spawnSparks(bcx, bcy, 3, "#ffffff");
       }
-    }
-    // 15.5秒〜18.0秒：曲の盛り上がりに合わせ、羽を「バサッ！」と全開して咆哮＆画面揺れ！
-    else {
-      // 0.25秒で一気に翼を全開（0 → 1）
+    } else {
       boss.wingOpenRatio = Math.min(1, (t - 15.5) / 0.25);
       boss.y = boss.targetY;
 
-      // 翼が広がった瞬間に咆哮（衝撃波＋激しい画面揺れ＋閃光スパーク）を発動
       if (!boss.roared) {
         boss.roared = true;
         const bcx = boss.x + boss.w / 2;
         const bcy = boss.y + boss.h / 2;
-        triggerShake(1.6, 15);
-        spawnSparks(bcx, bcy, 55, "#ffffff");
-        spawnSparks(bcx, bcy, 40, "#facc15");
+        if (typeof triggerShake === "function") {
+          triggerShake(1.6, 15);
+        }
+        if (typeof spawnSparks === "function") {
+          spawnSparks(bcx, bcy, 55, "#ffffff");
+          spawnSparks(bcx, bcy, 40, "#facc15");
+        }
         roarWaves.push({ x: bcx, y: bcy, radius: 20, alpha: 1.0, alive: true });
       }
 
-      // 咆哮中、連続で衝撃波リングを放つ
       if (t < 17.2 && Math.floor(t * 10) !== Math.floor((t - dt) * 10)) {
         const bcx = boss.x + boss.w / 2;
         const bcy = boss.y + boss.h / 2;
@@ -141,7 +137,6 @@ function updateBoss(dt) {
       }
     }
 
-    // 18.0秒でムービー終了・戦闘開始！
     if (t >= 18.0) {
       boss.y = boss.targetY;
       boss.wingOpenRatio = 1;
@@ -151,7 +146,7 @@ function updateBoss(dt) {
   }
 
   // ==========================================
-  // 3. 撃破演出フェーズ（白目 → 震え上昇 → 大爆発ホワイトアウト）
+  // 3. 撃破演出フェーズ
   // ==========================================
   if (boss.state === "dying") {
     boss.dyingTimer += dt;
@@ -163,9 +158,11 @@ function updateBoss(dt) {
       boss.y -= 14 * dt;
     }
 
-    triggerShake(0.1, t < 2.2 ? 5 : 14);
+    if (typeof triggerShake === "function") {
+      triggerShake(0.1, t < 2.2 ? 5 : 14);
+    }
 
-    if (Math.random() < 0.85) {
+    if (Math.random() < 0.85 && typeof spawnSparks === "function") {
       const bcx = boss.x + boss.w / 2 + (Math.random() - 0.5) * 90;
       const bcy = boss.y + boss.h / 2 + (Math.random() - 0.5) * 70;
       spawnSparks(bcx, bcy, 4, "#ffffff");
@@ -175,9 +172,13 @@ function updateBoss(dt) {
       boss.exploded = true;
       const bcx = boss.x + boss.w / 2;
       const bcy = boss.y + boss.h / 2;
-      spawnSparks(bcx, bcy, 90, "#ffffff");
-      spawnSparks(bcx, bcy, 60, "#fef08a");
-      triggerShake(0.9, 18);
+      if (typeof spawnSparks === "function") {
+        spawnSparks(bcx, bcy, 90, "#ffffff");
+        spawnSparks(bcx, bcy, 60, "#fef08a");
+      }
+      if (typeof triggerShake === "function") {
+        triggerShake(0.9, 18);
+      }
     }
 
     if (t >= 2.0) {
@@ -186,14 +187,14 @@ function updateBoss(dt) {
 
     if (t >= 3.1) {
       boss.alive = false;
-      bossOrbs = Array.of();
+      bossOrbs = [];
       score += 10;
     }
     return;
   }
 
   // ==========================================
-  // 2. 戦闘フェーズ（高速移動＆16本連続光の槍攻撃）
+  // 2. 戦闘フェーズ
   // ==========================================
   boss.wingOpenRatio = 1;
   boss.x += boss.vx * dt;
@@ -244,6 +245,9 @@ function updateBoss(dt) {
 }
 
 function launchLightSpear() {
+  if (!boss || bossOrbs.length === 0) {
+    return;
+  }
   const bcx = boss.x + boss.w / 2;
   const bcy = boss.y + boss.h / 2;
 
@@ -261,7 +265,9 @@ function launchLightSpear() {
   const spread = (Math.random() - 0.5) * 0.28;
   const angle = Math.atan2(pcy - sy, pcx - sx) + spread;
 
-  spawnSparks(sx, sy, 4, "#ffffff");
+  if (typeof spawnSparks === "function") {
+    spawnSparks(sx, sy, 4, "#ffffff");
+  }
 
   bossBullets.push({
     x: sx,
@@ -285,16 +291,20 @@ function damageBoss(amount = 1) {
   boss.hitTimer = BOSS_HIT_TIME;
   const cx = boss.x + boss.w / 2;
   const cy = boss.y + boss.h / 2;
-  spawnSparks(cx, cy, 8, "#facc15");
+  if (typeof spawnSparks === "function") {
+    spawnSparks(cx, cy, 8, "#facc15");
+  }
 
   if (boss.hp <= 0) {
     boss.state = "dying";
     boss.dyingTimer = 0;
     boss.whiteAlpha = 0;
     boss.exploded = false;
-    bossBullets = Array.of();
+    bossBullets = [];
     combo += 1;
-    spawnHitEffect(cx, cy, "#ffffff");
+    if (typeof spawnHitEffect === "function") {
+      spawnHitEffect(cx, cy, "#ffffff");
+    }
   }
 }
 
@@ -310,11 +320,6 @@ function collideWithBoss(prevBottom) {
     }
   }
   bullets = bullets.filter((b) => b.alive);
-
-  const shield = shieldRect();
-  if (boss.hitTimer <= 0 && aabb(shield, boss)) {
-    damageBoss(1);
-  }
 
   if (aabb(player, boss)) {
     const isStomping = player.vy > 0 && prevBottom <= boss.y + 20;
@@ -333,11 +338,6 @@ function collideWithBoss(prevBottom) {
       continue;
     }
     const hitbox = { x: bb.x - 5, y: bb.y - 5, w: 10, h: 10 };
-    if (aabb(shield, hitbox)) {
-      bb.alive = false;
-      spawnSparks(bb.x, bb.y, 5, "#38bdf8");
-      continue;
-    }
     if (player.hitTimer <= 0 && aabb(player, hitbox)) {
       bb.alive = false;
       player.hp -= 1;
@@ -348,15 +348,15 @@ function collideWithBoss(prevBottom) {
   bossBullets = bossBullets.filter((bb) => bb.alive);
 }
 
-// 1枚の翼を緻密に描画する関数（openRatio で折りたたみ⇔全開を制御）
+// ==========================================
+// 緻密なセラフの6枚翼描画（初列風切羽・雨覆羽・金縁・羽軸の細部描写）
+// ==========================================
 function drawSeraphWing(cx, cy, dir, baseAngle, flap, length, curve, isHit, openRatio) {
   ctx.save();
-  // 羽をたたんでいるときは中心（cx）へ引き寄せ、広がると外側（cx + dir * 24）へ展開する
-  const offsetX = dir * (4 + 20 * openRatio);
+  const offsetX = dir * (4 + 22 * openRatio);
   ctx.translate(cx + offsetX, cy);
   ctx.scale(dir, 1);
 
-  // 羽をたたんでいるときは内向き（角度約 2.85〜3.15 rad）で中心の目を覆い隠す
   const foldedAngle = 2.95 + baseAngle * 0.18;
   const currentAngle = foldedAngle + (baseAngle - foldedAngle) * openRatio + flap * openRatio;
   ctx.rotate(currentAngle);
@@ -365,63 +365,80 @@ function drawSeraphWing(cx, cy, dir, baseAngle, flap, length, curve, isHit, open
   const fillLight = isHit ? "#ffffff" : "#f8fafc";
   const fillMid = isHit ? "#fef08a" : "#cbd5e1";
   const fillDark = isHit ? "#fde047" : "#64748b";
+  const goldTrim = isHit ? "#ffffff" : "#eab308";
 
-  // 折りたたんでいるときは翼の長さも少しコンパクトにまとめて繭状にする
-const effectiveLen = length * (0.68 + 0.32 * openRatio);
-const featherCount = 14;
-for (let i = featherCount - 1; i >= 0; i--) {
-const t = i / (featherCount - 1);
-const fLen = effectiveLen * (0.48 + 0.52 * Math.sin(t * Math.PI * 0.75 + 0.25));
+  const effectiveLen = length * (0.68 + 0.32 * openRatio);
+  const featherCount = 16;
+
+  // 1. 長い初列・次列風切羽（1枚ずつ羽軸・陰影・切れ込みを描画）
+  for (let i = featherCount - 1; i >= 0; i--) {
+    const t = i / (featherCount - 1);
+    const fLen = effectiveLen * (0.46 + 0.54 * Math.sin(t * Math.PI * 0.78 + 0.22));
 const spreadFactor = 0.25 + 0.75 * openRatio;
-const fAngle = (-0.35 + t * 0.85 + curve * t * 0.35) * spreadFactor;
-const rootX = t * 28 * openRatio;
-const rootY = t * 14 * curve * openRatio;
+const fAngle = (-0.36 + t * 0.88 + curve * t * 0.35) * spreadFactor;
+const rootX = t * 30 * openRatio;
+const rootY = t * 15 * curve * openRatio;
 ctx.save();
 ctx.translate(rootX, rootY);
 ctx.rotate(fAngle);
+// 羽弁の外形
 ctx.fillStyle = fillLight;
 ctx.strokeStyle = ink;
-ctx.lineWidth = 1.1;
+ctx.lineWidth = 1.05;
 ctx.beginPath();
-ctx.moveTo(0, -3.5);
-ctx.quadraticCurveTo(fLen * 0.6, -4.5, fLen, 0);
-ctx.quadraticCurveTo(fLen * 0.6, 4.5, 0, 3.5);
+ctx.moveTo(0, -3.6);
+ctx.quadraticCurveTo(fLen * 0.58, -4.8, fLen, 0);
+ctx.quadraticCurveTo(fLen * 0.58, 4.8, 0, 3.6);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
+// 羽の下半分の影（立体感）
 ctx.fillStyle = fillDark;
 ctx.beginPath();
-ctx.moveTo(4, 0.5);
-ctx.quadraticCurveTo(fLen * 0.55, 3.5, fLen - 4, 0.5);
-ctx.lineTo(4, 0.5);
+ctx.moveTo(3, 0.4);
+ctx.quadraticCurveTo(fLen * 0.55, 3.8, fLen - 3, 0.4);
+ctx.lineTo(3, 0.4);
 ctx.fill();
+// 羽先の黄金の縁取り（神々しい装飾）
+if (i % 3 === 0) {
+ctx.strokeStyle = goldTrim;
+ctx.lineWidth = 0.9;
+ctx.beginPath();
+ctx.moveTo(fLen * 0.72, -1.8);
+ctx.lineTo(fLen - 1, 0);
+ctx.lineTo(fLen * 0.72, 1.8);
+ctx.stroke();
+}
+// 中央の羽軸（シャフト）
 ctx.strokeStyle = ink;
-ctx.lineWidth = 0.7;
+ctx.lineWidth = 0.65;
 ctx.beginPath();
 ctx.moveTo(0, 0);
-ctx.lineTo(fLen - 3, 0);
+ctx.lineTo(fLen - 2, 0);
 ctx.stroke();
 ctx.restore();
 }
+// 2. 翼の付け根を覆う3層の雨覆羽（うろこ状の重なり）
 for (let layer = 2; layer >= 0; layer--) {
-const count = 7 - layer;
-const rDist = (14 + layer * 13) * (0.7 + 0.3 * openRatio);
+const count = 8 - layer;
+const rDist = (13 + layer * 13) * (0.7 + 0.3 * openRatio);
 for (let j = 0; j < count; j++) {
 const jt = j / Math.max(1, count - 1);
 const spreadFactor = 0.25 + 0.75 * openRatio;
-const a = (-0.3 + jt * 0.8 + curve * 0.15) * spreadFactor;
+const a = (-0.32 + jt * 0.82 + curve * 0.16) * spreadFactor;
 ctx.save();
 ctx.rotate(a);
-ctx.fillStyle = layer === 0 ? fillLight : fillMid;
+ctx.fillStyle = layer === 0 ? fillLight : (layer === 1 ? fillMid : fillDark);
 ctx.strokeStyle = ink;
-ctx.lineWidth = 1;
+ctx.lineWidth = 0.95;
 ctx.beginPath();
-ctx.ellipse(rDist, 0, 11, 4.5, 0, 0, Math.PI * 2);
+ctx.ellipse(rDist, 0, 11.5, 4.6, 0, 0, Math.PI * 2);
 ctx.fill();
 ctx.stroke();
+// 羽軸のディテール
 ctx.beginPath();
-ctx.moveTo(rDist - 4, -2);
-ctx.lineTo(rDist + 5, 0);
+ctx.moveTo(rDist - 5, -1.5);
+ctx.lineTo(rDist + 6, 0);
 ctx.stroke();
 ctx.restore();
 }
@@ -429,7 +446,6 @@ ctx.restore();
 ctx.restore();
 }
 function drawBossOrbs(cx, cy, behind) {
-// ムービー序盤（翼が開く前）は光のオーブをまだ隠しておく
 if (boss.state === "entering" && boss.wingOpenRatio < 0.5) {
 return;
 }
@@ -510,7 +526,6 @@ return;
 const isEntering = boss.state === "entering";
 const isDying = boss.state === "dying";
 const openRatio = boss.wingOpenRatio !== undefined ? boss.wingOpenRatio : 1;
-// 覚醒直前（11〜15.5秒）や撃破演出中の振動
 let shiverX = 0;
 let shiverY = 0;
 if (isDying) {
@@ -552,59 +567,104 @@ ctx.stroke();
 ctx.restore();
 }
 drawBossOrbs(cx, cy, true);
-// 1. 中央の球体と単眼を先に描く（翼が閉じているときは翼が上から覆い隠す！）
-const radius = 33;
+// ==========================================
+// 1. 回転する黄金の神聖幾何学リング（背面装飾）
+// ==========================================
+if (openRatio > 0.2) {
+ctx.save();
+ctx.translate(cx, cy);
+ctx.rotate(t * 0.22);
+ctx.globalAlpha = openRatio * 0.85;
+ctx.strokeStyle = isHit ? "#ffffff" : "#eab308";
+ctx.lineWidth = 1.4;
+ctx.beginPath();
+ctx.arc(0, 0, 44, 0, Math.PI * 2);
+ctx.stroke();
+ctx.beginPath();
+ctx.arc(0, 0, 49, 0, Math.PI * 2);
+ctx.stroke();
+// リング上の12個の小さな黄金の星芒
+for (let i = 0; i < 12; i++) {
+const a = (Math.PI * 2 * i) / 12;
+const rx = Math.cos(a) * 46.5;
+const ry = Math.sin(a) * 46.5;
+ctx.fillStyle = "#fef08a";
+ctx.beginPath();
+ctx.arc(rx, ry, 1.8, 0, Math.PI * 2);
+ctx.fill();
+}
+ctx.restore();
+}
+// ==========================================
+// 2. 中央の球体コアと単眼（精緻な彫り込み・血管・虹彩・睫毛）
+// ==========================================
+const radius = 34;
 ctx.save();
 ctx.beginPath();
 ctx.arc(cx, cy, radius, 0, Math.PI * 2);
 ctx.fillStyle = isHit ? "#fef08a" : "#ffffff";
 ctx.fill();
 ctx.clip();
+// 球体の上下に刻まれた彫刻ハッチング
 ctx.strokeStyle = isHit ? "#eab308" : "#475569";
 ctx.lineWidth = 1;
 for (let y = cy - radius; y <= cy + radius; y += 3) {
 const dy = Math.abs(y - cy) / radius;
-if (dy > 0.32) {
+if (dy > 0.34) {
 ctx.beginPath();
 ctx.moveTo(cx - radius, y);
 ctx.lineTo(cx + radius, y);
 ctx.stroke();
 }
 }
+// 黄金の十字ライン装飾
+ctx.strokeStyle = isHit ? "#ffffff" : "rgba(234, 179, 8, 0.55)";
+ctx.lineWidth = 1.5;
+ctx.beginPath();
+ctx.moveTo(cx, cy - radius);
+ctx.lineTo(cx, cy + radius);
+ctx.stroke();
 ctx.restore();
+// 外周の二重枠線
 ctx.strokeStyle = "#1e293b";
 ctx.lineWidth = 2;
 ctx.beginPath();
 ctx.arc(cx, cy, radius, 0, Math.PI * 2);
 ctx.stroke();
-// 単眼の描画
+ctx.strokeStyle = isHit ? "#ffffff" : "#eab308";
+ctx.lineWidth = 1.2;
+ctx.beginPath();
+ctx.arc(cx, cy, radius - 2.5, 0, Math.PI * 2);
+ctx.stroke();
+// 単眼の輪郭・二重瞼・睫毛
 ctx.fillStyle = "#ffffff";
 ctx.strokeStyle = "#0f172a";
-ctx.lineWidth = 1.6;
+ctx.lineWidth = 1.7;
 ctx.beginPath();
-ctx.moveTo(cx - 21, cy);
-ctx.quadraticCurveTo(cx, cy - 14, cx + 21, cy);
-ctx.quadraticCurveTo(cx, cy + 14, cx - 21, cy);
+ctx.moveTo(cx - 22, cy);
+ctx.quadraticCurveTo(cx, cy - 15, cx + 22, cy);
+ctx.quadraticCurveTo(cx, cy + 15, cx - 22, cy);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
 ctx.lineWidth = 0.9;
 ctx.beginPath();
-ctx.moveTo(cx - 19, cy - 3);
-ctx.quadraticCurveTo(cx, cy - 17, cx + 19, cy - 3);
+ctx.moveTo(cx - 20, cy - 3.5);
+ctx.quadraticCurveTo(cx, cy - 18, cx + 20, cy - 3.5);
 ctx.stroke();
-for (let i = -5; i <= 5; i++) {
-const lx = cx + i * 3.2;
-const curveY = Math.cos((i / 5) * (Math.PI / 2)) * 8;
+for (let i = -6; i <= 6; i++) {
+const lx = cx + i * 3.0;
+const curveY = Math.cos((i / 6) * (Math.PI / 2)) * 8.5;
 ctx.beginPath();
 ctx.moveTo(lx, cy - curveY - 1);
-ctx.lineTo(lx + i * 0.7, cy - curveY - 6);
+ctx.lineTo(lx + i * 0.7, cy - curveY - 6.5);
 ctx.stroke();
 ctx.beginPath();
 ctx.moveTo(lx, cy + curveY + 1);
-ctx.lineTo(lx + i * 0.5, cy + curveY + 5);
+ctx.lineTo(lx + i * 0.5, cy + curveY + 5.5);
 ctx.stroke();
 }
+// 虹彩と瞳孔
 if (!isDying) {
 const lookX = Math.max(-4, Math.min(4, (player.x - cx) * 0.02));
 const lookY = Math.max(-2, Math.min(2, (player.y - cy) * 0.02));
@@ -612,24 +672,32 @@ const irisX = cx + lookX;
 const irisY = cy + lookY;
 ctx.save();
 ctx.beginPath();
-ctx.moveTo(cx - 21, cy);
-ctx.quadraticCurveTo(cx, cy - 14, cx + 21, cy);
-ctx.quadraticCurveTo(cx, cy + 14, cx - 21, cy);
+ctx.moveTo(cx - 22, cy);
+ctx.quadraticCurveTo(cx, cy - 15, cx + 22, cy);
+ctx.quadraticCurveTo(cx, cy + 15, cx - 22, cy);
 ctx.clip();
-// 咆哮の瞬間は瞳が黄金に強く輝く
 ctx.fillStyle = (isEntering && boss.roared) ? "#eab308" : "#334155";
 ctx.beginPath();
-ctx.arc(irisX, irisY, 8.5, 0, Math.PI * 2);
+ctx.arc(irisX, irisY, 9, 0, Math.PI * 2);
 ctx.fill();
 ctx.strokeStyle = "#0f172a";
 ctx.stroke();
+// 虹彩の放射状模様
+ctx.strokeStyle = "#94a3b8";
+ctx.lineWidth = 0.7;
+for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+ctx.beginPath();
+ctx.moveTo(irisX + Math.cos(a) * 4.5, irisY + Math.sin(a) * 4.5);
+ctx.lineTo(irisX + Math.cos(a) * 8.5, irisY + Math.sin(a) * 8.5);
+ctx.stroke();
+}
 ctx.fillStyle = "#090d16";
 ctx.beginPath();
-ctx.arc(irisX, irisY, 4.2, 0, Math.PI * 2);
+ctx.arc(irisX, irisY, 4.3, 0, Math.PI * 2);
 ctx.fill();
 ctx.fillStyle = "#ffffff";
 ctx.beginPath();
-ctx.arc(irisX - 2.5, irisY - 2.5, 2, 0, Math.PI * 2);
+ctx.arc(irisX - 2.6, irisY - 2.6, 2.1, 0, Math.PI * 2);
 ctx.fill();
 ctx.restore();
 } else {
@@ -639,30 +707,32 @@ ctx.beginPath();
 ctx.arc(cx, cy - 2, 7.5, 0, Math.PI * 2);
 ctx.stroke();
 }
-// 涙の描画
+// 聖なる涙
 const tearDrop = Math.sin(t * 1.5) * 1.5;
 ctx.fillStyle = "#e0f2fe";
 ctx.strokeStyle = "#0f172a";
 ctx.lineWidth = 1;
 ctx.beginPath();
-ctx.moveTo(cx - 17, cy + 2);
-ctx.quadraticCurveTo(cx - 21, cy + 12 + tearDrop, cx - 18, cy + 17 + tearDrop);
-ctx.quadraticCurveTo(cx - 15, cy + 12 + tearDrop, cx - 17, cy + 2);
+ctx.moveTo(cx - 18, cy + 2);
+ctx.quadraticCurveTo(cx - 22, cy + 12 + tearDrop, cx - 19, cy + 18 + tearDrop);
+ctx.quadraticCurveTo(cx - 16, cy + 12 + tearDrop, cx - 18, cy + 2);
 ctx.fill();
 ctx.stroke();
-// 2. 6枚の翼を描画（openRatio が 0 のときは中心の目を完全に覆い隠す！）
+// ==========================================
+// 3. 6枚の多層羽翼（openRatio=0の時は中心の目を覆い隠す）
+// ==========================================
 const flapTop = Math.sin(t) * 0.22;
 const flapMid = Math.sin(t - 0.6) * 0.18;
 const flapBot = Math.sin(t - 1.2) * 0.16;
-const dirs = Array.of(-1, 1);
+const dirs = [-1, 1];
 for (const dir of dirs) {
-drawSeraphWing(cx, cy - 12, dir, -0.92, flapTop, 112, -0.35, isHit, openRatio);
-drawSeraphWing(cx, cy + 12, dir, 0.98, -flapBot, 102, 0.85, isHit, openRatio);
+drawSeraphWing(cx, cy - 12, dir, -0.92, flapTop, 114, -0.35, isHit, openRatio);
+drawSeraphWing(cx, cy + 12, dir, 0.98, -flapBot, 104, 0.85, isHit, openRatio);
 }
 for (const dir of dirs) {
-drawSeraphWing(cx, cy, dir, -0.08, flapMid, 125, -0.15, isHit, openRatio);
+drawSeraphWing(cx, cy, dir, -0.08, flapMid, 128, -0.15, isHit, openRatio);
 }
-// 覚醒直前（11〜15.5秒）：閉じられた翼の隙間から漏れる黄金の光の亀裂
+// 覚醒直前の光の亀裂
 if (isEntering && boss.enterTimer >= 11.0 && boss.enterTimer < 15.6) {
 const glow = Math.min(1, (boss.enterTimer - 11.0) / 3.5);
 ctx.save();
@@ -674,7 +744,7 @@ ctx.lineTo(cx, cy + 36);
 ctx.stroke();
 ctx.restore();
 }
-// 咆哮の衝撃波リングを描画
+// 咆哮の衝撃波リング
 for (const rw of roarWaves) {
 ctx.save();
 ctx.strokeStyle = "rgba(254, 240, 138, " + rw.alpha + ")";
@@ -691,25 +761,22 @@ ctx.restore();
 }
 drawBossOrbs(cx, cy, false);
 drawLightSpears();
-// ==========================================
-// ムービーシーン演出：上下のシネマスコープ（映画枠）とボス名テロップ
-// ==========================================
+// シネマスコープ＆テロップ
 if (isEntering) {
 const barH = boss.enterTimer > 17.3 ? 34 * (1 - (boss.enterTimer - 17.3) / 0.7) : 34;
 ctx.fillStyle = "#090d16";
 ctx.fillRect(0, 0, GAME_WIDTH, barH);
 ctx.fillRect(0, GAME_HEIGHT - barH, GAME_WIDTH, barH);
-// 咆哮後に神々しい二つ名テロップが浮かび上がる
 if (boss.enterTimer >= 15.6 && boss.enterTimer < 17.8) {
 ctx.fillStyle = "#fef08a";
-ctx.font = "bold 18px 'M PLUS Rounded 1c', sans-serif";
+ctx.font = "bold 18px 'Cinzel', serif";
 ctx.textAlign = "center";
 ctx.fillText("— 創造神 SERAPH —", GAME_WIDTH / 2, GAME_HEIGHT - 48);
 ctx.textAlign = "left";
 ctx.font = "14px monospace";
 }
 }
-// 戦闘中のみボスHPバーを表示
+// ボスHPバー
 if (boss.state === "battle") {
 const barW = 280;
 const barX = GAME_WIDTH / 2 - barW / 2;
@@ -720,14 +787,14 @@ ctx.fillRect(barX, 14, barW * (boss.hp / boss.maxHp), 12);
 ctx.strokeStyle = "#78350f";
 ctx.lineWidth = 1;
 ctx.strokeRect(barX, 14, barW, 12);
-ctx.fillStyle = "#1e293b";
+ctx.fillStyle = "#fef08a";
 ctx.font = "bold 12px sans-serif";
 ctx.textAlign = "center";
 ctx.fillText("創造神 SERAPH", GAME_WIDTH / 2, 38);
 ctx.textAlign = "left";
 ctx.font = "14px monospace";
 }
-// 撃破演出のホワイトアウト
+// 撃破ホワイトアウト
 if (isDying && boss.whiteAlpha > 0) {
 ctx.save();
 ctx.fillStyle = "rgba(255, 255, 255, " + boss.whiteAlpha + ")";

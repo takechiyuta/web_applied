@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>HOP BIRD</title>
-  <link rel="icon" href="data:,">
+  <link id="favicon" rel="icon" href="data:,">
   <link rel="preconnect" href="https://googleapis.com">
   <link rel="preconnect" href="https://gstatic.com" crossorigin>
   <link href="https://googleapis.com" rel="stylesheet">
@@ -16,17 +16,17 @@
     html, body {
       width: 100%;
       height: 100%;
-      background-color: #0b1020;
+      background-color: #050507;
       display: flex;
       justify-content: center;
       align-items: center;
       overflow: hidden;
     }
     canvas {
-      background-color: #111a33;
-      border: 2px solid #8899cc;
-      border-radius: 6px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      background-color: #050507;
+      border: 1px solid #3f3b32;
+      border-radius: 4px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
       aspect-ratio: 16 / 9;
       width: 80vw;
       height: auto;
@@ -35,6 +35,25 @@
       display: block;
     }
   </style>
+  <script>
+    // ブラウザのタブ（ファビコン）にひよこの画像をセットする
+    window.addEventListener("DOMContentLoaded", () => {
+      const img = new Image();
+      img.src = "7-3_bird.png";
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = 32;
+        c.height = 32;
+        const fctx = c.getContext("2d");
+        fctx.imageSmoothingEnabled = false;
+        fctx.drawImage(img, 0, 0, 32, 32, 0, 0, 32, 32);
+        const link = document.getElementById("favicon");
+        if (link) {
+          link.href = c.toDataURL("image/png");
+        }
+      };
+    });
+  </script>
 </head>
 <body>
   <canvas id="stage" width="640" height="360"></canvas>

@@ -1,9 +1,14 @@
-// 弾：作る・入れる・動かす・描く（デバッグ文字削除済み）
+// 斬撃（通常攻撃）：剣を振り下ろして水色の斬撃を飛ばす（右クリック大攻撃の連携も管理）
 
-const BULLET_SPEED = 500;
-const BULLET_ACCEL = 800;
-const BULLET_SIZE = 8;
+const BULLET_SPEED = 520;
+const BULLET_ACCEL = 750;
+const BULLET_SIZE = 14; // 以前の弾(8px)よりほんの少しだけ大きいサイズ
 const SHOOT_TIME = 0.25;
+
+// ブラウザの右クリックメニューが出ないようにする
+canvas.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+});
 
 function createBullet(cx, cy, angle) {
   return {
@@ -11,6 +16,7 @@ function createBullet(cx, cy, angle) {
     y: cy - BULLET_SIZE / 2,
     w: BULLET_SIZE,
     h: BULLET_SIZE,
+    angle: angle,
     dx: Math.cos(angle),
     dy: Math.sin(angle),
     speed: BULLET_SPEED,
@@ -29,21 +35,50 @@ function resetBullets() {
 }
 
 function shoot() {
+  // 大攻撃中または剣が地面に埋まっている間は通常攻撃できない
+  if (player.heavyState !== "none") {
+    return;
+  }
   if (shootTimer > 0) {
     return;
   }
   const pcx = player.x + player.w / 2;
   const pcy = player.y + player.h / 2;
   const angle = Math.atan2(mouse.y - pcy, mouse.x - pcx);
-  const tipX = pcx + Math.cos(angle) * 28;
-  const tipY = pcy + Math.sin(angle) * 28;
+
+  // 斬撃の方向に合わせて騎士の向きも合わせる
+  player.facing = Math.cos(angle) >= 0 ? 1 : -1;
+  // 剣を上から振り下ろすアニメーションを開始
+  player.slashTimer = player.slashDuration;
+
+  const tipX = pcx + Math.cos(angle) * 24;
+  const tipY = pcy + Math.sin(angle) * 24;
   bullets.push(createBullet(tipX, tipY, angle));
   shootTimer = SHOOT_TIME;
 }
 
-canvas.addEventListener("pointerdown", () => {
-  if (gameState === "play") {
+// 右クリックで大攻撃を開始する
+function startHeavyAttack() {
+  if (player.heavyState !== "none") {
+    return;
+  }
+  const pcx = player.x + player.w / 2;
+  player.facing = (mouse.x - pcx) >= 0 ? 1 : -1;
+  player.heavyState = "windup";
+  player.heavyTimer = 0;
+  player.heavyHitDone = false;
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (gameState !== "play") {
+    return;
+  }
+  if (e.button === 0) {
+    // 左クリック：剣を振り下ろして水色の斬撃を飛ばす
     shoot();
+  } else if (e.button === 2) {
+    // 右クリック：大きく振りかぶる大攻撃（ダメージ10・外すと剣が埋まる）
+    startHeavyAttack();
   }
 });
 
@@ -72,7 +107,7 @@ function collideBullets() {
         enemy.alive = false;
         score = score + 1;
         combo = combo + 1;
-        spawnHitEffect(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, "#ffd166");
+        spawnHitEffect(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, "#38bdf8");
       }
     }
     for (const c of chasers) {
@@ -86,9 +121,44 @@ function collideBullets() {
   chasers = chasers.filter((c) => c.alive);
 }
 
+// 水色の三日月型斬撃エフェクトを描画
 function drawBullets() {
-  ctx.fillStyle = "#ffd166";
   for (const b of bullets) {
-    ctx.fillRect(b.x, b.y, b.w, b.h);
+    const cx = b.x + b.w / 2;
+    const cy = b.y + b.h / 2;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(b.angle);
+
+    // 外側の淡い水色オーラ
+    ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.beginPath();
+    ctx.moveTo(9, 0);
+    ctx.quadraticCurveTo(3, -13, -8, -14);
+    ctx.quadraticCurveTo(0, 0, -8, 14);
+    ctx.quadraticCurveTo(3, 13, 9, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // メインの鮮やかな水色の斬撃弧
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.moveTo(7, 0);
+    ctx.quadraticCurveTo(1, -10, -6, -11);
+    ctx.quadraticCurveTo(1, 0, -6, 11);
+    ctx.quadraticCurveTo(1, 10, 7, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // 刃先の白い閃光ハイライト
+    ctx.strokeStyle = "#e0f2fe";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-4, -9);
+    ctx.quadraticCurveTo(3, 0, -4, 9);
+    ctx.stroke();
+
+    ctx.restore();
   }
 }
