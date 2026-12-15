@@ -17,11 +17,9 @@ const player = {
   state: "idle", frameIndex: 0, frameTimer: 0, facing: 1,
   hp: MAX_HP, hitTimer: 0,
   animTime: 0,
-  // 通常攻撃（振り下ろし）モーション用
   slashTimer: 0,
   slashDuration: 0.22,
-  // 右クリック大攻撃＆地面埋まり硬直用
-  heavyState: "none", // "none" | "windup" | "slam" | "stuck"
+  heavyState: "none",
   heavyTimer: 0,
   heavyHitDone: false
 };
@@ -54,7 +52,6 @@ const ANIMS = {
 const keys = {};
 document.addEventListener("keydown", (e) => {
   keys[e.code] = true;
-  // 大攻撃中・剣が地面に埋まっている間はジャンプ不可
   if (player.heavyState !== "none") {
     return;
   }
@@ -112,15 +109,18 @@ function updatePlayer(dt) {
         player.heavyState = "slam";
         player.heavyTimer = 0;
         player.heavyHitDone = false;
+        // 振り下ろした瞬間に通常斬撃より重厚な轟音SEを鳴らす
+        if (typeof playHeavySlamSe === "function") {
+          playHeavySlamSe();
+        }
       }
     }
-    // 2. 叩きつけ判定＆空振り判定（0.18秒）
+    // 2. 叩きつけ判定＆空振り判定（0.22秒）
     else if (player.heavyState === "slam") {
       if (!player.heavyHitDone) {
         player.heavyHitDone = true;
         const hitAny = typeof executeHeavySlamHit === "function" ? executeHeavySlamHit() : false;
         if (!hitAny) {
-          // 1体にも当たらなかった場合：剣が地面に深く埋まる！
           player.heavyState = "stuck";
           player.heavyTimer = 0;
           if (typeof triggerShake === "function") {
@@ -137,14 +137,13 @@ function updatePlayer(dt) {
         player.heavyTimer = 0;
       }
     }
-    // 3. 剣が地面に埋まって引き抜こうとしている長い後隙（2.1秒間、移動・攻撃不可）
+    // 3. 剣が地面に埋まって引き抜こうとしている長い後隙（2.1秒間）
     else if (player.heavyState === "stuck") {
       if (Math.random() < 0.25 && typeof spawnSparks === "function") {
         const tipX = player.x + player.w / 2 + player.facing * 18;
         spawnSparks(tipX, floor.y - 2, 1, "#d6d3d1");
       }
       if (player.heavyTimer >= 2.1) {
-        // やっと剣が抜けた！
         player.heavyState = "none";
         player.heavyTimer = 0;
         player.vy = -160;
@@ -155,7 +154,6 @@ function updatePlayer(dt) {
       }
     }
 
-    // 重力・着地だけは適用する（空中から大攻撃したときも地面に落ちる）
     const g = player.vy > 0 ? GRAVITY * FALL_GRAVITY_RATE : GRAVITY;
     player.vy = player.vy + g * dt;
     player.y = player.y + player.vy * dt;
@@ -234,8 +232,6 @@ function drawCrown(cx, topY, scale = 1) {
   ctx.restore();
 }
 
-// 騎士の1フレームを描画（右向き基準・中心原点）
-// 剣は常に前腕の籠手（handX, handY）が柄（グリップ）を握った状態で連動する
 function renderKnightToContext(targetCtx, state, frameIndex, timeVal, slashTimer = 0, heavyState = "none", heavyTimer = 0) {
   const steelDark = "#18181b";
   const steelMid = "#3f3f46";
@@ -253,9 +249,8 @@ function renderKnightToContext(targetCtx, state, frameIndex, timeVal, slashTimer
   let rightLegX = 2;
   let rightLegY = 6;
 
-  // 手の位置（肩からの相対角度）と剣の角度（手首の角度）
-  let armAngle = 0.25;     // 0=真下, マイナス=前方上へ上げる, プラス=後ろへ引く
-  let swordRelAngle = -1.2; // 腕に対する剣の角度
+  let armAngle = 0.25;
+  let swordRelAngle = -1.2;
   let plumeWaveY = Math.sin(timeVal * 7) * 1.5;
 
   if (state === "idle") {
@@ -297,33 +292,27 @@ function renderKnightToContext(targetCtx, state, frameIndex, timeVal, slashTimer
     plumeWaveY = -3.5;
   }
 
-  // 通常攻撃（上から下へ振り下ろすモーション）
   if (slashTimer > 0 && heavyState === "none") {
-    const prog = 1 - (slashTimer / 0.22); // 0 → 1
-    // 振り上げ(-2.1)から一気に前方下(-0.1)へ振り抜く
+    const prog = 1 - (slashTimer / 0.22);
     armAngle = -2.1 + Math.min(1, prog * 1.6) * 2.0;
     swordRelAngle = -0.4;
     torsoLean = 0.22;
   }
 
-  // 右クリック大攻撃＆地面埋まり硬直モーション
   if (heavyState === "windup") {
     const p = Math.min(1, heavyTimer / 0.42);
-    // 背中側までめちゃくちゃ大きく振りかぶる
     torsoLean = -0.25 * p;
     bodyBobY = -2 * p;
     armAngle = -2.65 * p;
     swordRelAngle = -0.35;
   } else if (heavyState === "slam") {
-    // 地面へ全力で叩きつける
     torsoLean = 0.45;
     bodyBobY = 3;
     armAngle = -0.35;
     swordRelAngle = -0.15;
   } else if (heavyState === "stuck") {
-    // 剣が地面に深く突き刺さり、両手で柄を掴んで必死に引っ張るアニメーション
-    const pullCycle = Math.sin(heavyTimer * 18); // ガタガタ引っ張る動き
-    const tug = Math.max(0, pullCycle);         // 引き上げようと力む瞬間
+    const pullCycle = Math.sin(heavyTimer * 18);
+    const tug = Math.max(0, pullCycle);
     torsoLean = 0.38 - tug * 0.28;
     bodyBobY = 3 - tug * 3.5;
     leftLegX = -6; leftLegY = 5;
@@ -331,7 +320,6 @@ function renderKnightToContext(targetCtx, state, frameIndex, timeVal, slashTimer
     plumeWaveY = pullCycle * 2.5;
   }
 
-  // 1. 兜から後ろへなびく赤い羽飾り
   targetCtx.save();
   targetCtx.translate(-2, -13 + bodyBobY);
   targetCtx.fillStyle = plumeDark;
@@ -354,7 +342,6 @@ function renderKnightToContext(targetCtx, state, frameIndex, timeVal, slashTimer
   targetCtx.fillRect(-14, -2 + Math.round(plumeWaveY), 3, 1.5);
   targetCtx.restore();
 
-  // 2. 奥側の脚
   targetCtx.fillStyle = steelDark;
   targetCtx.fillRect(rightLegX - 1, rightLegY - 2, 4, 11);
   targetCtx.fillStyle = steelLight;
@@ -362,30 +349,32 @@ function renderKnightToContext(targetCtx, state, frameIndex, timeVal, slashTimer
   targetCtx.fillStyle = steelDark;
   targetCtx.fillRect(rightLegX - 1, rightLegY + 8, 6, 3);
 
-  // 3. 上半身（胸甲・腰ベルト・腰当て）
   targetCtx.save();
   targetCtx.translate(0, bodyBobY);
-targetCtx.rotate(torsoLean);
-targetCtx.fillStyle = steelDark;
-targetCtx.fillRect(-6, -6, 12, 11);
-targetCtx.fillStyle = steelMid;
-targetCtx.fillRect(-4, -5, 9, 9);
-targetCtx.fillStyle = steelLight;
-targetCtx.fillRect(0, -5, 3, 8);
-targetCtx.fillStyle = gold;
-targetCtx.fillRect(-5, -6, 10, 1.5);
-targetCtx.fillRect(3, -5, 1.5, 8);
-targetCtx.fillStyle = "#451a03";
-targetCtx.fillRect(-6, 3, 12, 2.5);
-targetCtx.fillStyle = goldBright;
-targetCtx.fillRect(1, 3, 2.5, 2.5);
-targetCtx.fillStyle = steelDark;
+  targetCtx.rotate(torsoLean);
+
+  targetCtx.fillStyle = steelDark;
+  targetCtx.fillRect(-6, -6, 12, 11);
+  targetCtx.fillStyle = steelMid;
+  targetCtx.fillRect(-4, -5, 9, 9);
+  targetCtx.fillStyle = steelLight;
+  targetCtx.fillRect(0, -5, 3, 8);
+
+  targetCtx.fillStyle = gold;
+  targetCtx.fillRect(-5, -6, 10, 1.5);
+  targetCtx.fillRect(3, -5, 1.5, 8);
+
+  targetCtx.fillStyle = "#451a03";
+  targetCtx.fillRect(-6, 3, 12, 2.5);
+  targetCtx.fillStyle = goldBright;
+  targetCtx.fillRect(1, 3, 2.5, 2.5);
+
+  targetCtx.fillStyle = steelDark;
 targetCtx.fillRect(-6, 5, 12, 5);
 targetCtx.fillStyle = steelMid;
 targetCtx.fillRect(-5, 6, 10, 3);
 targetCtx.fillStyle = gold;
 targetCtx.fillRect(-5, 9, 10, 1);
-// 4. 兜
 targetCtx.fillStyle = steelDark;
 targetCtx.fillRect(-5, -15, 10, 9);
 targetCtx.fillStyle = steelMid;
@@ -400,7 +389,6 @@ targetCtx.fillRect(-2, -10, 7, 2);
 targetCtx.fillStyle = goldBright;
 targetCtx.fillRect(2, -10, 2, 1);
 targetCtx.restore();
-// 5. 手前側の脚
 targetCtx.fillStyle = steelDark;
 targetCtx.fillRect(leftLegX - 1, leftLegY - 2, 4.5, 11);
 targetCtx.fillStyle = steelMid;
@@ -411,38 +399,29 @@ targetCtx.fillStyle = gold;
 targetCtx.fillRect(leftLegX, leftLegY + 4, 1.5, 4);
 targetCtx.fillStyle = steelDark;
 targetCtx.fillRect(leftLegX - 1, leftLegY + 8, 6.5, 3);
-// ==========================================
-// 6. 剣が地面に埋まっている状態の専用描画（剣は地面に固定、両手で柄を引っ張る）
-// ==========================================
 if (heavyState === "stuck") {
 const stuckX = 15;
-const stuckGroundY = 16; // 足元（floor.y）の位置
-// 地面に斜めに突き刺さった大剣（刃の先端が地面の下に埋まっている）
+const stuckGroundY = 16;
 targetCtx.save();
 targetCtx.translate(stuckX, stuckGroundY);
-targetCtx.rotate(0.22 + Math.sin(heavyTimer * 36) * 0.03); // 引っ張られて小刻みに揺れる
-// 地面から出ている刀身（半分埋まっている）
+targetCtx.rotate(0.22 + Math.sin(heavyTimer * 36) * 0.03);
 targetCtx.fillStyle = steelDark;
 targetCtx.fillRect(-3, -11, 6, 12);
 targetCtx.fillStyle = steelLight;
 targetCtx.fillRect(2, -11, 1, 12);
 targetCtx.fillStyle = gold;
 targetCtx.fillRect(-0.5, -11, 1, 11);
-// 鍔（クロスガード）
 targetCtx.fillStyle = steelDark;
 targetCtx.fillRect(-6, -14, 12, 3);
 targetCtx.fillStyle = gold;
 targetCtx.fillRect(-5, -13.5, 10, 1.5);
-// 柄（グリップ）＆柄頭
 targetCtx.fillStyle = steelDark;
 targetCtx.fillRect(-1.5, -20, 3, 6);
 targetCtx.fillStyle = gold;
 targetCtx.fillRect(-2, -22, 4, 2);
 targetCtx.restore();
-// 地面の盛り上がった土・ヒビ
 targetCtx.fillStyle = "#57534e";
 targetCtx.fillRect(stuckX - 6, stuckGroundY - 2, 12, 3);
-// 騎士の肩から柄の位置へ向かって両腕を伸ばして握る
 const shoulderX = -1;
 const shoulderY = -4 + bodyBobY;
 const gripX = stuckX - 3;
@@ -453,66 +432,52 @@ targetCtx.beginPath();
 targetCtx.moveTo(shoulderX, shoulderY);
 targetCtx.lineTo(gripX, gripY);
 targetCtx.stroke();
-// 柄を握る籠手（手）
 targetCtx.fillStyle = steelLight;
 targetCtx.fillRect(gripX - 2, gripY - 2, 5, 4);
 targetCtx.fillStyle = gold;
 targetCtx.fillRect(gripX - 1, gripY - 1, 2, 2);
-// 肩当て
 targetCtx.fillStyle = steelDark;
 targetCtx.fillRect(shoulderX - 3, shoulderY - 3, 6, 6);
 targetCtx.fillStyle = steelLight;
 targetCtx.fillRect(shoulderX - 2, shoulderY - 2, 4, 3);
 return;
 }
-// ==========================================
-// 7. 通常時・攻撃時の腕と大剣（手がしっかりグリップを握る）
-// ==========================================
 targetCtx.save();
 targetCtx.translate(0, bodyBobY);
 targetCtx.rotate(torsoLean);
 const shoulderX = -2;
 const shoulderY = -4;
-// 肩当て（ポールドロン）
 targetCtx.fillStyle = steelDark;
 targetCtx.fillRect(shoulderX - 3, shoulderY - 3, 6, 6);
 targetCtx.fillStyle = steelLight;
 targetCtx.fillRect(shoulderX - 2, shoulderY - 2, 4, 3);
 targetCtx.fillStyle = gold;
 targetCtx.fillRect(shoulderX - 3, shoulderY + 1, 6, 1.5);
-// 肩を軸に腕を回転させ、その先端（手）で剣のグリップを握る
 targetCtx.save();
 targetCtx.translate(shoulderX, shoulderY);
 targetCtx.rotate(armAngle);
-// 上腕〜前腕
 const armLen = 7;
 targetCtx.fillStyle = steelMid;
 targetCtx.fillRect(-2, 0, 4, armLen);
-// 手（籠手・ガントレット）＝剣のグリップ位置
 const handX = 0;
 const handY = armLen;
-// 大剣の描画（handX, handY をグリップの中心にして回転）
 targetCtx.save();
 targetCtx.translate(handX, handY);
 targetCtx.rotate(swordRelAngle);
-// 溜め中・叩きつけ中は剣にオーラを纏わせる
 if (heavyState === "windup" || heavyState === "slam") {
 targetCtx.shadowColor = "#38bdf8";
 targetCtx.shadowBlur = 10;
 }
-// 柄頭・グリップ（手の中を通る）
 targetCtx.fillStyle = gold;
 targetCtx.fillRect(-1.5, -5, 3, 2);
 targetCtx.fillStyle = steelDark;
 targetCtx.fillRect(-1, -3, 2, 6);
-// 鍔（クロスガード）
 targetCtx.fillStyle = steelDark;
 targetCtx.fillRect(-6, 3, 12, 3);
 targetCtx.fillStyle = gold;
 targetCtx.fillRect(-5, 3.5, 10, 1.5);
 targetCtx.fillStyle = goldBright;
 targetCtx.fillRect(-1, 3.5, 2, 1.5);
-// 刀身（黒鋼＋銀エッジ＋金ライン）
 const bladeLen = (heavyState === "windup" || heavyState === "slam") ? 22 : 18;
 targetCtx.fillStyle = steelDark;
 targetCtx.beginPath();
@@ -528,7 +493,6 @@ targetCtx.fillRect(2, 6, 1, bladeLen);
 targetCtx.fillStyle = gold;
 targetCtx.fillRect(-0.5, 7, 1, bladeLen - 2);
 targetCtx.restore();
-// 剣のグリップの上に籠手（指）を重ねて「しっかり握っている」見た目にする
 targetCtx.fillStyle = steelLight;
 targetCtx.fillRect(-2.5, handY - 2, 5, 4);
 targetCtx.fillStyle = gold;
@@ -564,7 +528,6 @@ player.slashTimer,
 player.heavyState,
 player.heavyTimer
 );
-// 剣が埋まっている時は頭上に汗・硬直マークを表示
 if (player.heavyState === "stuck") {
 ctx.fillStyle = "#38bdf8";
 const sweatY = -18 + Math.sin(player.heavyTimer * 18) * 2;

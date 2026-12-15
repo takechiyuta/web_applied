@@ -5,7 +5,6 @@ const BULLET_ACCEL = 750;
 const BULLET_SIZE = 14;
 const SHOOT_TIME = 0.25;
 
-// ブラウザの右クリックメニューが出ないようにする
 canvas.addEventListener("contextmenu", (e) => {
   e.preventDefault();
 });
@@ -34,7 +33,6 @@ function resetBullets() {
   shootTimer = 0;
 }
 
-// クリックイベントから最新のマウス座標（640x360基準）を同期する
 function syncMouseFromPointerEvent(e) {
   if (!e || typeof e.clientX !== "number") {
     return;
@@ -47,7 +45,6 @@ function syncMouseFromPointerEvent(e) {
 }
 
 function shoot() {
-  // 大攻撃中または剣が地面に埋まっている間は通常攻撃できない
   if (player.heavyState !== "none") {
     return;
   }
@@ -58,10 +55,13 @@ function shoot() {
   const pcy = player.y + player.h / 2;
   const angle = Math.atan2(mouse.y - pcy, mouse.x - pcx);
 
-  // 斬撃の方向に合わせて騎士の向きも合わせる
   player.facing = Math.cos(angle) >= 0 ? 1 : -1;
-  // 剣を上から振り下ろすアニメーションを開始
   player.slashTimer = player.slashDuration;
+
+  // 斬撃を出した瞬間に「ヴン…」という斬撃SEを鳴らす
+  if (typeof playSlashSe === "function") {
+    playSlashSe();
+  }
 
   const tipX = pcx + Math.cos(angle) * 24;
   const tipY = pcy + Math.sin(angle) * 24;
@@ -69,7 +69,6 @@ function shoot() {
   shootTimer = SHOOT_TIME;
 }
 
-// 右クリックで大攻撃を開始する（左右どちらの方向にも向ける）
 function startHeavyAttack() {
   if (player.heavyState !== "none") {
     return;
@@ -90,7 +89,6 @@ canvas.addEventListener("pointerdown", (e) => {
   if (gameState !== "play") {
     return;
   }
-  // クリックした瞬間の座標を必ず反映してから左右判定を行う
   syncMouseFromPointerEvent(e);
 
   if (e.button === 0) {
@@ -139,7 +137,6 @@ function collideBullets() {
   chasers = chasers.filter((c) => c.alive);
 }
 
-// 水色の三日月型斬撃エフェクトを描画
 function drawBullets() {
   for (const b of bullets) {
     const cx = b.x + b.w / 2;
@@ -149,7 +146,6 @@ function drawBullets() {
     ctx.translate(cx, cy);
     ctx.rotate(b.angle);
 
-    // 外側の淡い水色オーラ
     ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
     ctx.beginPath();
     ctx.moveTo(9, 0);
@@ -159,7 +155,6 @@ function drawBullets() {
     ctx.closePath();
     ctx.fill();
 
-    // メインの鮮やかな水色の斬撃弧
     ctx.fillStyle = "#38bdf8";
     ctx.beginPath();
     ctx.moveTo(7, 0);
@@ -169,7 +164,6 @@ function drawBullets() {
     ctx.closePath();
     ctx.fill();
 
-    // 刃先の白い閃光ハイライト
     ctx.strokeStyle = "#e0f2fe";
     ctx.lineWidth = 1.5;
     ctx.beginPath();

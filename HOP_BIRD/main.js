@@ -5,35 +5,34 @@ let score = 0;
 let combo = 0;
 let titleTime = 0;
 
-// 画面全体のフェード遷移管理（パッと急に切り替わらないようにする）
+// 画面全体のフェード遷移管理
 const FADE_DURATION = 0.35;
-let screenFadeAlpha = 1.0;     // 起動時は黒からふわっとフェードイン
-let fadeMode = "in";           // "none" | "out" | "in"
+let screenFadeAlpha = 1.0;
+let fadeMode = "in";
 let fadeTargetState = "";
 let fadeUseLoading = false;
-let fadeShouldStopBgm = false; // 遷移時にBGMもフェードアウト＆リセットするか
+let fadeShouldStopBgm = false;
 
-// ロード画面用状態（0.5秒かけて右下ロゴを下から出現させる）
+// ロード画面用状態
 const LOADING_DURATION = 0.5;
 let loadingTimer = 0;
 let loadingNextState = "map";
-let loadingKeepBgm = false;    // ロード中もBGMを途切れさせず維持する例外フラグ
+let loadingKeepBgm = false;
 
 // タイトル・メニュー用状態
-const TITLE_MENU_ITEMS = ["NEW GAME", "CONTINUE", "OPTION"];
+const TITLE_MENU_ITEMS = Array.of("NEW GAME", "CONTINUE", "OPTION");
 let titleMenuIndex = 0;
 
-let saveSelectMode = "new"; // "new" | "continue"
+let saveSelectMode = "new";
 let saveSlotIndex = 0;
 let confirmOverwrite = false;
 
-let optionCursor = 0; // 0: VOLUME SLIDER, 1: DATE RESET, 2: BACK
+let optionCursor = 0;
 let isDraggingVolume = false;
 let confirmDateReset = false;
 let optionNoticeTimer = 0;
 let optionNoticeText = "";
 
-// タイトル画面の舞い散る火の粉パーティクル
 const titleEmbers = Array.from({ length: 28 }, () => ({
   x: Math.random() * 640,
   y: Math.random() * 360,
@@ -61,8 +60,6 @@ function resetGame() {
   combo = 0;
 }
 
-// 画面切り替えの統一窓口（必ずフェードアウトしてから切り替える）
-// fadeBgm: true の場合は画面の暗転と同時にBGMもフェードアウトさせる
 function requestTransition(nextState, withLoading = false, fadeBgm = withLoading) {
   if (fadeMode === "out" || gameState === "loading") {
     return;
@@ -132,6 +129,9 @@ function activateAdminStageJump(stageIdx) {
 
 function executeTitleMenuSelection(idx) {
   titleMenuIndex = idx;
+  if (typeof playSelectSe === "function") {
+    playSelectSe();
+  }
   if (idx === 0) {
     saveSelectMode = "new";
     requestTransition("save_select", false, false);
@@ -145,24 +145,31 @@ function executeTitleMenuSelection(idx) {
 
 function executeSaveSlotSelection(slotIdx) {
   saveSlotIndex = slotIdx;
-  const slots = typeof loadAllSaveSlots === "function" ? loadAllSaveSlots() : [null, null, null];
+  const slots = typeof loadAllSaveSlots === "function" ? loadAllSaveSlots() : Array.of(null, null, null);
   const hasData = slots[slotIdx] !== null;
 
   if (saveSelectMode === "new") {
     if (hasData && !confirmOverwrite) {
+      if (typeof playSelectSe === "function") {
+        playSelectSe();
+      }
       confirmOverwrite = true;
       return;
+    }
+    if (typeof playSelectSe === "function") {
+      playSelectSe();
     }
     confirmOverwrite = false;
     if (typeof startNewGameInSlot === "function") {
       startNewGameInSlot(slotIdx);
     }
-    // 例外：セーブデータ選択 → ステージ選択画面へ移行する時は、画面だけフェードアウト＋ロード画面（音楽は途切れさせない）
     goToMap(true, false);
   } else {
     if (hasData && typeof loadGameFromSlot === "function") {
+      if (typeof playSelectSe === "function") {
+        playSelectSe();
+      }
       loadGameFromSlot(slotIdx);
-      // 例外：セーブデータ選択 → ステージ選択画面へ移行する時は、画面だけフェードアウト＋ロード画面（音楽は途切れさせない）
       goToMap(true, false);
     }
   }
@@ -173,12 +180,18 @@ function handleAdvanceScreen() {
     initAudio();
   }
   if (gameState === "clear") {
+    if (typeof playSelectSe === "function") {
+      playSelectSe();
+    }
     if (selectedStage === STAGES.length - 1) {
       returnToTitle(true, true);
     } else {
       goToMap(true, true);
     }
   } else if (gameState === "gameover") {
+    if (typeof playSelectSe === "function") {
+      playSelectSe();
+    }
     goToMap(false, false);
   }
 }
@@ -191,7 +204,6 @@ document.addEventListener("keydown", (e) => {
     initAudio();
   }
 
-  // ロード中またはフェードアウト中は操作を受け付けない
   if (gameState === "loading" || fadeMode === "out") {
     return;
   }
@@ -213,9 +225,17 @@ document.addEventListener("keydown", (e) => {
 
   if (gameState === "title") {
     if (e.code === "ArrowUp" || e.code === "KeyW") {
-      titleMenuIndex = (titleMenuIndex + TITLE_MENU_ITEMS.length - 1) % TITLE_MENU_ITEMS.length;
+      const nextIdx = (titleMenuIndex + TITLE_MENU_ITEMS.length - 1) % TITLE_MENU_ITEMS.length;
+      if (nextIdx !== titleMenuIndex && typeof playHoverSe === "function") {
+        playHoverSe();
+      }
+      titleMenuIndex = nextIdx;
     } else if (e.code === "ArrowDown" || e.code === "KeyS") {
-      titleMenuIndex = (titleMenuIndex + 1) % TITLE_MENU_ITEMS.length;
+      const nextIdx = (titleMenuIndex + 1) % TITLE_MENU_ITEMS.length;
+      if (nextIdx !== titleMenuIndex && typeof playHoverSe === "function") {
+        playHoverSe();
+      }
+      titleMenuIndex = nextIdx;
     } else if (e.code === "Enter" || e.code === "Space") {
       executeTitleMenuSelection(titleMenuIndex);
     }
@@ -227,22 +247,39 @@ document.addEventListener("keydown", (e) => {
       if (e.code === "Enter" || e.code === "Space") {
         executeSaveSlotSelection(saveSlotIndex);
       } else if (e.code === "Escape" || e.code === "Backspace") {
+        if (typeof playSelectSe === "function") {
+          playSelectSe();
+        }
         confirmOverwrite = false;
       }
       return;
     }
 
     if (e.code === "ArrowUp" || e.code === "KeyW") {
-      saveSlotIndex = (saveSlotIndex + 3) % 4;
+      const nextIdx = (saveSlotIndex + 3) % 4;
+      if (nextIdx !== saveSlotIndex && typeof playHoverSe === "function") {
+        playHoverSe();
+      }
+      saveSlotIndex = nextIdx;
     } else if (e.code === "ArrowDown" || e.code === "KeyS") {
-      saveSlotIndex = (saveSlotIndex + 1) % 4;
+      const nextIdx = (saveSlotIndex + 1) % 4;
+      if (nextIdx !== saveSlotIndex && typeof playHoverSe === "function") {
+        playHoverSe();
+      }
+      saveSlotIndex = nextIdx;
     } else if (e.code === "Enter" || e.code === "Space") {
       if (saveSlotIndex === 3) {
+        if (typeof playSelectSe === "function") {
+          playSelectSe();
+        }
         returnToTitle(false, false);
       } else {
         executeSaveSlotSelection(saveSlotIndex);
       }
     } else if (e.code === "Escape" || e.code === "Backspace") {
+      if (typeof playSelectSe === "function") {
+        playSelectSe();
+      }
       returnToTitle(false, false);
     }
     return;
@@ -253,6 +290,9 @@ document.addEventListener("keydown", (e) => {
 
     if (confirmDateReset) {
       if (e.code === "Enter" || e.code === "Space") {
+        if (typeof playSelectSe === "function") {
+          playSelectSe();
+        }
         if (typeof deleteAllSaveSlots === "function") {
           deleteAllSaveSlots();
         }
@@ -260,15 +300,26 @@ document.addEventListener("keydown", (e) => {
         optionNoticeText = "ALL SAVE DATA DELETED";
         optionNoticeTimer = 1.8;
       } else if (e.code === "Escape" || e.code === "Backspace") {
+        if (typeof playSelectSe === "function") {
+          playSelectSe();
+        }
         confirmDateReset = false;
       }
       return;
     }
 
     if (e.code === "ArrowUp" || e.code === "KeyW") {
-      optionCursor = (optionCursor + 2) % 3;
+      const nextCur = (optionCursor + 2) % 3;
+      if (nextCur !== optionCursor && typeof playHoverSe === "function") {
+        playHoverSe();
+      }
+      optionCursor = nextCur;
     } else if (e.code === "ArrowDown" || e.code === "KeyS") {
-      optionCursor = (optionCursor + 1) % 3;
+      const nextCur = (optionCursor + 1) % 3;
+      if (nextCur !== optionCursor && typeof playHoverSe === "function") {
+        playHoverSe();
+      }
+      optionCursor = nextCur;
     } else if (optionCursor === 0 && (e.code === "ArrowLeft" || e.code === "KeyA")) {
       if (typeof setMasterVolume === "function") {
         setMasterVolume(Math.round((curVol - 0.05) * 100) / 100);
@@ -279,11 +330,20 @@ document.addEventListener("keydown", (e) => {
       }
     } else if (e.code === "Enter" || e.code === "Space") {
       if (optionCursor === 1) {
+        if (typeof playSelectSe === "function") {
+          playSelectSe();
+        }
         confirmDateReset = true;
       } else if (optionCursor === 2) {
+        if (typeof playSelectSe === "function") {
+          playSelectSe();
+        }
         returnToTitle(false, false);
       }
     } else if (e.code === "Escape" || e.code === "Backspace") {
+      if (typeof playSelectSe === "function") {
+        playSelectSe();
+      }
       returnToTitle(false, false);
     }
     return;
@@ -296,58 +356,96 @@ document.addEventListener("keydown", (e) => {
     if (gameState === "play") {
       gameState = "pause";
     } else if (gameState === "pause") {
-      gameState = "play";
-    }
-  }
-  if (e.code === "KeyT" && gameState === "pause") {
-    returnToTitle(true, true);
-  }
+gameState = "play";
+}
+}
+if (e.code === "KeyT" && gameState === "pause") {
+if (typeof playSelectSe === "function") {
+playSelectSe();
+}
+returnToTitle(true, true);
+}
 });
-
 // ==========================================
-// マウス操作
+// マウス操作（選択肢ホバー時に「フォン…」というSEを再生）
 // ==========================================
 function updateVolumeFromMouseX(mx) {
-  const barX = 230;
-  const barW = 220;
-  const ratio = Math.max(0, Math.min(1, (mx - barX) / barW));
-  if (typeof setMasterVolume === "function") {
-    setMasterVolume(Math.round(ratio * 100) / 100);
-  }
+const barX = 230;
+const barW = 220;
+const ratio = Math.max(0, Math.min(1, (mx - barX) / barW));
+if (typeof setMasterVolume === "function") {
+setMasterVolume(Math.round(ratio * 100) / 100);
 }
-
+}
 canvas.addEventListener("pointermove", () => {
-  if (gameState === "loading" || fadeMode === "out") {
-    return;
-  }
-  if (gameState === "title") {
-    for (let i = 0; i < TITLE_MENU_ITEMS.length; i++) {
-      const itemY = 266 + i * 26;
-      if (mouse.x >= 210 && mouse.x <= 430 && mouse.y >= itemY - 13 && mouse.y <= itemY + 9) {
-        titleMenuIndex = i;
-      }
-    }
-  } else if (gameState === "save_select" && !confirmOverwrite) {
-    for (let i = 0; i < 3; i++) {
-      const boxY = 92 + i * 64;
-      if (mouse.x >= 130 && mouse.x <= 510 && mouse.y >= boxY && mouse.y <= boxY + 52) {
-        saveSlotIndex = i;
-      }
-    }
-    if (mouse.x >= 250 && mouse.x <= 390 && mouse.y >= 295 && mouse.y <= 325) {
-      saveSlotIndex = 3;
-    }
-  } else if (gameState === "option" && !confirmDateReset) {
-    if (isDraggingVolume) {
-      updateVolumeFromMouseX(mouse.x);
-    }
-  }
+if (gameState === "loading" || fadeMode === "out") {
+return;
+}
+if (gameState === "title") {
+for (let i = 0; i < TITLE_MENU_ITEMS.length; i++) {
+const itemY = 266 + i * 26;
+if (mouse.x >= 210 && mouse.x <= 430 && mouse.y >= itemY - 13 && mouse.y <= itemY + 9) {
+if (titleMenuIndex !== i) {
+titleMenuIndex = i;
+if (typeof playHoverSe === "function") {
+playHoverSe();
+}
+}
+}
+}
+} else if (gameState === "save_select" && !confirmOverwrite) {
+for (let i = 0; i < 3; i++) {
+const boxY = 92 + i * 64;
+if (mouse.x >= 130 && mouse.x <= 510 && mouse.y >= boxY && mouse.y <= boxY + 52) {
+if (saveSlotIndex !== i) {
+saveSlotIndex = i;
+if (typeof playHoverSe === "function") {
+playHoverSe();
+}
+}
+}
+}
+if (mouse.x >= 250 && mouse.x <= 390 && mouse.y >= 295 && mouse.y <= 325) {
+if (saveSlotIndex !== 3) {
+saveSlotIndex = 3;
+if (typeof playHoverSe === "function") {
+playHoverSe();
+}
+}
+}
+} else if (gameState === "option" && !confirmDateReset) {
+if (isDraggingVolume) {
+updateVolumeFromMouseX(mouse.x);
+} else {
+if (mouse.x >= 215 && mouse.x <= 465 && mouse.y >= 115 && mouse.y <= 155) {
+if (optionCursor !== 0) {
+optionCursor = 0;
+if (typeof playHoverSe === "function") {
+playHoverSe();
+}
+}
+} else if (mouse.x >= 220 && mouse.x <= 420 && mouse.y >= 188 && mouse.y <= 224) {
+if (optionCursor !== 1) {
+optionCursor = 1;
+if (typeof playHoverSe === "function") {
+playHoverSe();
+}
+}
+} else if (mouse.x >= 250 && mouse.x <= 390 && mouse.y >= 265 && mouse.y <= 298) {
+if (optionCursor !== 2) {
+optionCursor = 2;
+if (typeof playHoverSe === "function") {
+playHoverSe();
+}
+}
+}
+}
+}
 });
-
 canvas.addEventListener("pointerdown", () => {
-  if (typeof initAudio === "function") {
-    initAudio();
-  }
+if (typeof initAudio === "function") {
+initAudio();
+}
 if (gameState === "loading" || fadeMode === "out") {
 return;
 }
@@ -366,6 +464,9 @@ if (confirmOverwrite) {
 if (mouse.x >= 195 && mouse.x <= 305 && mouse.y >= 195 && mouse.y <= 227) {
 executeSaveSlotSelection(saveSlotIndex);
 } else if (mouse.x >= 335 && mouse.x <= 445 && mouse.y >= 195 && mouse.y <= 227) {
+if (typeof playSelectSe === "function") {
+playSelectSe();
+}
 confirmOverwrite = false;
 }
 return;
@@ -378,6 +479,9 @@ return;
 }
 }
 if (mouse.x >= 250 && mouse.x <= 390 && mouse.y >= 295 && mouse.y <= 325) {
+if (typeof playSelectSe === "function") {
+playSelectSe();
+}
 returnToTitle(false, false);
 }
 return;
@@ -385,6 +489,9 @@ return;
 if (gameState === "option") {
 if (confirmDateReset) {
 if (mouse.x >= 195 && mouse.x <= 305 && mouse.y >= 195 && mouse.y <= 227) {
+if (typeof playSelectSe === "function") {
+playSelectSe();
+}
 if (typeof deleteAllSaveSlots === "function") {
 deleteAllSaveSlots();
 }
@@ -392,6 +499,9 @@ confirmDateReset = false;
 optionNoticeText = "ALL SAVE DATA DELETED";
 optionNoticeTimer = 1.8;
 } else if (mouse.x >= 335 && mouse.x <= 445 && mouse.y >= 195 && mouse.y <= 227) {
+if (typeof playSelectSe === "function") {
+playSelectSe();
+}
 confirmDateReset = false;
 }
 return;
@@ -403,11 +513,17 @@ updateVolumeFromMouseX(mouse.x);
 return;
 }
 if (mouse.x >= 220 && mouse.x <= 420 && mouse.y >= 188 && mouse.y <= 224) {
+if (typeof playSelectSe === "function") {
+playSelectSe();
+}
 optionCursor = 1;
 confirmDateReset = true;
 return;
 }
 if (mouse.x >= 250 && mouse.x <= 390 && mouse.y >= 265 && mouse.y <= 298) {
+if (typeof playSelectSe === "function") {
+playSelectSe();
+}
 optionCursor = 2;
 returnToTitle(false, false);
 return;
@@ -428,12 +544,10 @@ function update(dt) {
 if (typeof updateBgm === "function") {
 updateBgm(gameState, selectedStage);
 }
-// 画面全体のフェードアウト／フェードイン進行
 if (fadeMode === "out") {
 screenFadeAlpha = Math.min(1, screenFadeAlpha + dt / FADE_DURATION);
 if (screenFadeAlpha >= 1) {
 if (fadeUseLoading) {
-// 暗転完了後、0.5秒のロード画面へ
 if (fadeShouldStopBgm && typeof stopBgm === "function") {
 stopBgm();
 }
@@ -461,7 +575,6 @@ adminNoticeTimer = Math.max(0, adminNoticeTimer - dt);
 if (optionNoticeTimer > 0) {
 optionNoticeTimer = Math.max(0, optionNoticeTimer - dt);
 }
-// 0.5秒間のロード画面進行処理（loadingKeepBgm が true のときのみ音楽を維持）
 if (gameState === "loading") {
 titleTime += dt;
 loadingTimer += dt;
@@ -637,22 +750,22 @@ ctx.closePath();
 ctx.fill();
 ctx.strokeStyle = lineGold;
 ctx.lineWidth = 1.7;
-const circles = [
+const circles = Array.of(
 { x: -46, y: -26, r: 14 },
 { x: 46,  y: -26, r: 14 },
 { x: 0,   y: 52,  r: 14 }
-];
+);
 for (const c of circles) {
 ctx.beginPath();
 ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
 ctx.stroke();
 }
-const baseBars = [
+const baseBars = Array.of(
 { y: 69, halfW: 78, lw: 1.8 },
 { y: 78, halfW: 60, lw: 1.6 },
 { y: 87, halfW: 42, lw: 1.5 },
 { y: 96, halfW: 22, lw: 1.4 }
-];
+);
 for (const bar of baseBars) {
 ctx.lineWidth = bar.lw;
 ctx.beginPath();
@@ -663,7 +776,7 @@ ctx.stroke();
 ctx.restore();
 }
 // ==========================================
-// 0.5秒ロード画面（右下でロゴが下からだんだん出現する）
+// 0.5秒ロード画面
 // ==========================================
 function drawLoadingScreen() {
 ctx.fillStyle = "#040406";
@@ -787,12 +900,9 @@ ctx.font = "10px 'Cinzel', sans-serif";
 ctx.fillText("UP/DOWN : SELECT    ENTER / CLICK : DECIDE", GAME_WIDTH / 2, 352);
 ctx.restore();
 }
-// ==========================================
-// セーブデータ選択画面
-// ==========================================
 function drawSaveSelectScreen() {
 drawSoulsBackgroundCrest(0.32);
-const slots = typeof loadAllSaveSlots === "function" ? loadAllSaveSlots() : [null, null, null];
+const slots = typeof loadAllSaveSlots === "function" ? loadAllSaveSlots() : Array.of(null, null, null);
 const headerTitle = saveSelectMode === "new"
 ? "NEW GAME - SELECT SAVE SLOT"
 : "CONTINUE - LOAD SAVE DATA";
@@ -877,9 +987,6 @@ ctx.fillText("NO", 390, 216);
 }
 ctx.restore();
 }
-// ==========================================
-// オプション画面
-// ==========================================
 function drawOptionScreen() {
 drawSoulsBackgroundCrest(0.32);
 const curVol = typeof masterVolume !== "undefined" ? masterVolume : 0.7;
@@ -1022,7 +1129,6 @@ ctx.textAlign = "center";
 ctx.fillText(adminNoticeText, GAME_WIDTH / 2, 87);
 ctx.restore();
 }
-// 画面全体の暗転フェードオーバーレイを描画
 function drawScreenFadeOverlay() {
 if (screenFadeAlpha <= 0) {
 return;
