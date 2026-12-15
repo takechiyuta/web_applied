@@ -1282,13 +1282,13 @@ holyGrad.addColorStop(0.6, "rgba(254, 240, 138, 0.78)");
 holyGrad.addColorStop(1, "rgba(218, 178, 92, 0.65)");
 ctx.fillStyle = holyGrad;
 ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-drawMessage("ALL STAGES CLEAR!", "神の裁きは、彼に届かなかった。  ― Enter / Click ―", "gold");
+drawMessage("ALL STAGES CLEAR!", "神の裁きは、彼に届かなかった  ― Enter / Click ―", "gold");
 } else {
 drawMessage("STAGE CLEAR!", "守護者を討ち果たした  ― Enter / Click で次へ ―", "gold");
 }
 }
 if (gameState === "gameover") {
-drawMessage("YOU DIED", "力尽きた…  ― Enter / Click でマップへ戻る ―", "crimson");
+drawMessage("YOU DIED", "力尽きた  ― Enter / Click でマップへ戻る ―", "crimson");
 }
 drawAim();
 drawScreenFadeOverlay();
