@@ -27,7 +27,6 @@ function spawnMidBoss(stageIdx) {
   triggerShake(0.3, 7);
 
   if (stageIdx === 0) {
-    // ステージ1の中ボス出現時：前座BGMをフェードアウトさせつつ、消え切る前にメインBGMを重ねて流す
     if (typeof transitionStage1ToMainBgm === "function") {
       transitionStage1ToMainBgm();
     }
@@ -353,7 +352,7 @@ function updateMidBoss(dt) {
       midBoss.stateTimer += dt;
 
       if (!midBoss.dropSePlayed && midBoss.stateTimer >= 0.82) {
-midBoss.dropSePlayed = true;
+        midBoss.dropSePlayed = true;
 if (typeof playMechDropSe === "function") {
 playMechDropSe();
 }
@@ -503,15 +502,29 @@ combo = 0;
 }
 }
 // ==========================================
-// 描画処理
+// 高精細描画処理（中ボス2種）
 // ==========================================
+function drawRivets(x1, y1, x2, y2, count) {
+ctx.fillStyle = "#1e293b";
+for (let i = 0; i < count; i++) {
+const t = count === 1 ? 0.5 : i / (count - 1);
+const rx = x1 + (x2 - x1) * t;
+const ry = y1 + (y2 - y1) * t;
+ctx.beginPath();
+ctx.arc(rx, ry, 1.4, 0, Math.PI * 2);
+ctx.fill();
+}
+}
 function drawWrigglingBranch(startX, startY, angle, length, thickness, waveOffset, isHit, witherRatio) {
 ctx.save();
 ctx.translate(startX, startY);
 ctx.rotate(angle + witherRatio * 0.45);
-const barkMain = isHit ? "#fef08a" : (witherRatio > 0 ? "#44403c" : "#78716c");
+const barkMain = isHit ? "#fef08a" : (witherRatio > 0 ? "#44403c" : "#685d54");
+const barkHighlight = isHit ? "#ffffff" : (witherRatio > 0 ? "#57534e" : "#9a8c80");
 const barkDark = isHit ? "#eab308" : "#1c1917";
-const segments = 5;
+const leafColor = isHit ? "#fef08a" : "#365314";
+const leafBright = isHit ? "#ffffff" : "#65a30d";
+const segments = 6;
 const segLen = (length * (1 - witherRatio * 0.35)) / segments;
 let curX = 0;
 let curY = 0;
@@ -520,24 +533,67 @@ const t = i / segments;
 const wave = Math.sin(midBoss.animTime * 1.4 + waveOffset + i * 0.9) * (4 + i * 2.2) * (1 - witherRatio);
 const nextX = curX + segLen;
 const nextY = wave;
-const w = thickness * (1 - t * 0.72) * (1 - witherRatio * 0.4);
+const w = thickness * (1 - t * 0.74) * (1 - witherRatio * 0.4);
+// 外枠（影）
 ctx.strokeStyle = barkDark;
-ctx.lineWidth = w + 2.5;
+ctx.lineWidth = w + 2.8;
 ctx.lineCap = "round";
 ctx.beginPath();
 ctx.moveTo(curX, curY);
 ctx.lineTo(nextX, nextY);
 ctx.stroke();
+// 樹皮メイン
 ctx.strokeStyle = barkMain;
 ctx.lineWidth = w;
 ctx.beginPath();
 ctx.moveTo(curX, curY);
 ctx.lineTo(nextX, nextY);
 ctx.stroke();
+// 上辺のハイライト筋
+ctx.strokeStyle = barkHighlight;
+ctx.lineWidth = Math.max(1, w * 0.28);
+ctx.beginPath();
+ctx.moveTo(curX, curY - w * 0.22);
+ctx.lineTo(nextX, nextY - w * 0.22);
+ctx.stroke();
+// 節（こぶ）と小枝・葉・垂れ蔦
 if (i === 2 && witherRatio < 0.7) {
+ctx.fillStyle = barkDark;
+ctx.beginPath();
+ctx.arc(nextX, nextY, w * 0.55, 0, Math.PI * 2);
+ctx.fill();
+// 派生する小枝
+ctx.strokeStyle = barkDark;
+ctx.lineWidth = w * 0.55 + 1.5;
 ctx.beginPath();
 ctx.moveTo(nextX, nextY);
-ctx.lineTo(nextX + 12, nextY - 14 + wave * 0.4);
+ctx.lineTo(nextX + 14, nextY - 16 + wave * 0.4);
+ctx.stroke();
+ctx.strokeStyle = barkMain;
+ctx.lineWidth = w * 0.55;
+ctx.beginPath();
+ctx.moveTo(nextX, nextY);
+ctx.lineTo(nextX + 14, nextY - 16 + wave * 0.4);
+ctx.stroke();
+// 呪われた葉の房
+if (witherRatio < 0.35) {
+ctx.fillStyle = leafColor;
+ctx.beginPath();
+ctx.ellipse(nextX + 16, nextY - 18 + wave * 0.4, 7, 3.5, -0.5, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = leafBright;
+ctx.beginPath();
+ctx.ellipse(nextX + 15, nextY - 19 + wave * 0.4, 4, 2, -0.5, 0, Math.PI * 2);
+ctx.fill();
+}
+}
+if (i === 4 && witherRatio < 0.4) {
+// 垂れ下がる細い蔦
+ctx.strokeStyle = "#1a2e05";
+ctx.lineWidth = 1.4;
+ctx.beginPath();
+ctx.moveTo(nextX, nextY);
+ctx.quadraticCurveTo(nextX + 4, nextY + 12, nextX - 2, nextY + 22);
 ctx.stroke();
 }
 curX = nextX;
@@ -548,10 +604,13 @@ ctx.restore();
 function drawFullMech(footY, footW, footH, isHit) {
 const isDying = midBoss.state === "dying";
 const fallRatio = isDying ? Math.min(1, midBoss.dyingTimer / 1.8) : 0;
-const armorWhite = isHit ? "#fef08a" : (isDying ? "#cbd5e1" : "#e2e8f0");
-const armorGray = isHit ? "#fde047" : "#94a3b8";
-const jointDark = isHit ? "#eab308" : "#334155";
-const rustColor = "rgba(180, 83, 9, 0.35)";
+const armorLight = isHit ? "#ffffff" : (isDying ? "#cbd5e1" : "#f1f5f9");
+const armorWhite = isHit ? "#fef08a" : (isDying ? "#94a3b8" : "#cbd5e1");
+const armorGray = isHit ? "#fde047" : "#64748b";
+const jointDark = isHit ? "#eab308" : "#1e293b";
+const mudDark = "rgba(41, 37, 36, 0.72)";
+const mudMoss = "rgba(63, 98, 18, 0.55)";
+const rustColor = "rgba(154, 52, 18, 0.42)";
 const leftX = midBoss.leftFootX;
 const rightX = midBoss.rightFootX;
 const bodyCenterX = (leftX + rightX + footW) / 2;
@@ -570,79 +629,223 @@ ctx.translate(pivotX + shakeX, pivotY);
 ctx.scale(scaleX, scaleY);
 ctx.translate(-pivotX, -pivotY);
 }
-ctx.strokeStyle = "#1e293b";
-ctx.lineWidth = 2;
+ctx.strokeStyle = "#0f172a";
+ctx.lineWidth = 1.8;
+// ------------------------------------------
+// 1. 脚部・油圧シリンダー・膝装甲
+// ------------------------------------------
 const feetXList = Array.of(leftX, rightX);
 for (const fx of feetXList) {
 const legW = footW * 0.56;
 const legX = fx + (footW - legW) / 2;
+const legTop = footY - 125 + crouch;
+const legH = 135 - crouch;
+// 内部フレームと油圧シリンダー
 ctx.fillStyle = jointDark;
-ctx.fillRect(legX + 10, footY - 130 + crouch, legW - 20, 140 - crouch);
-ctx.fillStyle = armorWhite;
-ctx.fillRect(legX, footY - 115 + crouch, legW, 115 - crouch);
-ctx.strokeRect(legX, footY - 115 + crouch, legW, 115 - crouch);
+ctx.fillRect(legX + 10, legTop, legW - 20, legH);
+ctx.fillStyle = "#94a3b8";
+ctx.fillRect(legX + 16, legTop + 8, 6, legH - 16);
+ctx.fillRect(legX + legW - 22, legTop + 8, 6, legH - 16);
+// 脛装甲（立体グラデーション）
+const legGrad = ctx.createLinearGradient(legX, 0, legX + legW, 0);
+legGrad.addColorStop(0, armorGray);
+legGrad.addColorStop(0.35, armorLight);
+legGrad.addColorStop(0.8, armorWhite);
+legGrad.addColorStop(1, armorGray);
+ctx.fillStyle = legGrad;
+ctx.fillRect(legX, footY - 112 + crouch, legW, 112 - crouch);
+ctx.strokeRect(legX, footY - 112 + crouch, legW, 112 - crouch);
+// 装甲スリットとリベット
+ctx.fillStyle = jointDark;
+ctx.fillRect(legX + 12, footY - 96 + crouch * 0.8, legW - 24, 5);
+drawRivets(legX + 6, footY - 106 + crouch, legX + legW - 6, footY - 106 + crouch, 4);
+// 泥跳ね汚れ
+if (!isHit) {
+ctx.fillStyle = mudDark;
+ctx.fillRect(legX + 2, footY - 26, legW - 4, 24);
+ctx.fillStyle = mudMoss;
+ctx.fillRect(legX + 8, footY - 32, 24, 10);
+}
+// 重厚な多層膝当てシールド
+const kneeX = fx + footW / 2;
+const kneeY = footY - 58 + crouch * 0.6;
 ctx.fillStyle = armorGray;
 ctx.beginPath();
-ctx.arc(fx + footW / 2, footY - 60 + crouch * 0.6, 22, 0, Math.PI * 2);
+ctx.arc(kneeX, kneeY, 24, 0, Math.PI * 2);
 ctx.fill();
 ctx.stroke();
+ctx.fillStyle = armorLight;
+ctx.beginPath();
+ctx.arc(kneeX - 2, kneeY - 2, 16, 0, Math.PI * 2);
+ctx.fill();
+ctx.stroke();
+ctx.fillStyle = jointDark;
+ctx.beginPath();
+ctx.arc(kneeX, kneeY, 6, 0, Math.PI * 2);
+ctx.fill();
 }
-const torsoY = footY - 225 + crouch;
-const torsoW = 190;
-const torsoH = 115;
+// ------------------------------------------
+// 2. 胴体・腰部ギア・動力炉・放熱ダクト
+// ------------------------------------------
+const torsoY = footY - 228 + crouch;
+const torsoW = 196;
+const torsoH = 118;
 const torsoX = bodyCenterX - torsoW / 2;
+// 腰部フレーム＆ギア歯
 ctx.fillStyle = jointDark;
-ctx.fillRect(bodyCenterX - 55, torsoY + torsoH - 12, 110, 26);
-ctx.fillStyle = armorWhite;
-ctx.fillRect(torsoX, torsoY, torsoW, torsoH);
-ctx.strokeRect(torsoX, torsoY, torsoW, torsoH);
-ctx.fillStyle = isDying ? "#475569" : (midBoss.state === "jump_charge" ? "#ef4444" : "#d97706");
-ctx.fillRect(torsoX + 20, torsoY + 26, 36, 52);
-ctx.strokeRect(torsoX + 20, torsoY + 26, 36, 52);
-ctx.fillStyle = jointDark;
-ctx.fillRect(torsoX + 68, torsoY + 22, 54, 62);
+ctx.fillRect(bodyCenterX - 62, torsoY + torsoH - 14, 124, 28);
 ctx.fillStyle = armorGray;
-for (let fy = torsoY + 28; fy < torsoY + 78; fy += 9) {
-ctx.fillRect(torsoX + 74, fy, 42, 4);
+for (let gx = bodyCenterX - 52; gx <= bodyCenterX + 44; gx += 16) {
+ctx.fillRect(gx, torsoY + torsoH - 8, 10, 18);
+ctx.strokeRect(gx, torsoY + torsoH - 8, 10, 18);
 }
-ctx.fillStyle = isDying ? "#475569" : "#b45309";
+// 主装甲（台形シルエット＋グラデーション）
+const torsoGrad = ctx.createLinearGradient(torsoX, torsoY, torsoX + torsoW, torsoY + torsoH);
+torsoGrad.addColorStop(0, armorLight);
+torsoGrad.addColorStop(0.5, armorWhite);
+torsoGrad.addColorStop(1, armorGray);
+ctx.fillStyle = torsoGrad;
 ctx.beginPath();
-ctx.arc(torsoX + 154, torsoY + 46, 14, 0, Math.PI * 2);
+ctx.moveTo(torsoX + 10, torsoY);
+ctx.lineTo(torsoX + torsoW - 10, torsoY);
+ctx.lineTo(torsoX + torsoW, torsoY + 26);
+ctx.lineTo(torsoX + torsoW - 8, torsoY + torsoH);
+ctx.lineTo(torsoX + 8, torsoY + torsoH);
+ctx.lineTo(torsoX, torsoY + 26);
+ctx.closePath();
 ctx.fill();
 ctx.stroke();
+// 胸部パネル分割線とリベット
+ctx.strokeStyle = "#334155";
+ctx.lineWidth = 1.2;
+ctx.beginPath();
+ctx.moveTo(torsoX + 62, torsoY);
+ctx.lineTo(torsoX + 62, torsoY + torsoH);
+ctx.moveTo(torsoX + 134, torsoY);
+ctx.lineTo(torsoX + 134, torsoY + torsoH);
+ctx.moveTo(torsoX + 6, torsoY + 92);
+ctx.lineTo(torsoX + torsoW - 6, torsoY + 92);
+ctx.stroke();
+ctx.strokeStyle = "#0f172a";
+ctx.lineWidth = 1.8;
+drawRivets(torsoX + 16, torsoY + 8, torsoX + torsoW - 16, torsoY + 8, 8);
+drawRivets(torsoX + 16, torsoY + 106, torsoX + torsoW - 16, torsoY + 106, 8);
+// 左胸：炉心ハッチ（発光ガラス＆保護格子）
+ctx.fillStyle = jointDark;
+ctx.fillRect(torsoX + 18, torsoY + 24, 36, 56);
+ctx.strokeRect(torsoX + 18, torsoY + 24, 36, 56);
+ctx.fillStyle = isDying ? "#334155" : (midBoss.state === "jump_charge" ? "#ef4444" : "#f59e0b");
+ctx.fillRect(torsoX + 22, torsoY + 28, 28, 48);
+if (!isDying && !isHit) {
+ctx.fillStyle = "#fef08a";
+ctx.fillRect(torsoX + 26, torsoY + 34, 8, 36);
+}
+ctx.fillStyle = jointDark;
+ctx.fillRect(torsoX + 18, torsoY + 42, 36, 4);
+ctx.fillRect(torsoX + 18, torsoY + 60, 36, 4);
+// 中央：大型冷却ラジエーターフィン
+ctx.fillStyle = jointDark;
+ctx.fillRect(torsoX + 70, torsoY + 20, 56, 66);
+ctx.strokeRect(torsoX + 70, torsoY + 20, 56, 66);
+for (let fy = torsoY + 25; fy < torsoY + 82; fy += 8) {
+ctx.fillStyle = armorGray;
+ctx.fillRect(torsoX + 74, fy, 48, 3);
+ctx.fillStyle = armorLight;
+ctx.fillRect(torsoX + 74, fy, 48, 1.2);
+}
+// 右胸：重装センサーレンズ＆照準刻印
+ctx.fillStyle = jointDark;
+ctx.beginPath();
+ctx.arc(torsoX + 162, torsoY + 48, 17, 0, Math.PI * 2);
+ctx.fill();
+ctx.stroke();
+ctx.fillStyle = isDying ? "#475569" : "#d97706";
+ctx.beginPath();
+ctx.arc(torsoX + 162, torsoY + 48, 12, 0, Math.PI * 2);
+ctx.fill();
+if (!isDying) {
+ctx.fillStyle = "#fef08a";
+ctx.beginPath();
+ctx.arc(torsoX + 158, torsoY + 44, 3.5, 0, Math.PI * 2);
+ctx.fill();
+}
+// 錆び・苔汚れ（胴体下部）
+if (!isHit) {
+ctx.fillStyle = rustColor;
+ctx.fillRect(torsoX + 12, torsoY + 94, 42, 18);
+ctx.fillStyle = mudMoss;
+ctx.fillRect(torsoX + 142, torsoY + 95, 36, 15);
+}
+// ------------------------------------------
+// 3. 両腕・重装甲ショルダー＆マニピュレータ
+// ------------------------------------------
 const armPull = crouch * 0.4 + fallRatio * 18;
 const armDirs = Array.of(-1, 1);
 for (const dir of armDirs) {
-const shoulderX = dir === -1 ? torsoX - 42 - armPull : torsoX + torsoW - 6 + armPull;
+const shoulderX = dir === -1 ? torsoX - 46 - armPull : torsoX + torsoW - 6 + armPull;
+// 肩アーマー（2段構造）
 ctx.fillStyle = armorWhite;
-ctx.fillRect(shoulderX, torsoY - 4, 48, 44);
-ctx.strokeRect(shoulderX, torsoY - 4, 48, 44);
-const armX = shoulderX + 8;
+ctx.fillRect(shoulderX, torsoY - 6, 52, 46);
+ctx.strokeRect(shoulderX, torsoY - 6, 52, 46);
 ctx.fillStyle = armorGray;
-ctx.fillRect(armX, torsoY + 40, 32, 85);
-ctx.strokeRect(armX, torsoY + 40, 32, 85);
+ctx.fillRect(shoulderX + 4, torsoY + 26, 44, 14);
+ctx.strokeRect(shoulderX + 4, torsoY + 26, 44, 14);
+drawRivets(shoulderX + 8, torsoY + 2, shoulderX + 44, torsoY + 2, 4);
+// 上腕・前腕ブロック
+const armX = shoulderX + 9;
 ctx.fillStyle = jointDark;
-ctx.fillRect(armX + 4, torsoY + 125, 8, 18);
-ctx.fillRect(armX + 20, torsoY + 125, 8, 18);
+ctx.fillRect(armX + 4, torsoY + 40, 26, 14);
+ctx.fillStyle = armorWhite;
+ctx.fillRect(armX, torsoY + 52, 34, 76);
+ctx.strokeRect(armX, torsoY + 52, 34, 76);
+// 前腕の装甲スリット＆ピストン
+ctx.fillStyle = armorGray;
+ctx.fillRect(armX + 5, torsoY + 60, 24, 58);
+ctx.strokeRect(armX + 5, torsoY + 60, 24, 58);
+ctx.fillStyle = jointDark;
+ctx.fillRect(armX + 9, torsoY + 72, 16, 4);
+ctx.fillRect(armX + 9, torsoY + 86, 16, 4);
+ctx.fillRect(armX + 9, torsoY + 100, 16, 4);
+// 3本指マニピュレータ（爪）
+ctx.fillStyle = jointDark;
+ctx.fillRect(armX + 3, torsoY + 128, 7, 20);
+ctx.fillRect(armX + 13.5, torsoY + 128, 7, 22);
+ctx.fillRect(armX + 24, torsoY + 128, 7, 20);
 }
-const headW = 114;
-const headH = 82;
+// ------------------------------------------
+// 4. 頭部・アンテナ・デュアルアイバイザー
+// ------------------------------------------
+const headW = 118;
+const headH = 84;
 const headX = bodyCenterX - headW / 2;
 const headY = torsoY - headH - 6;
+// 首の太い油圧パイプ
 ctx.fillStyle = jointDark;
-ctx.fillRect(bodyCenterX - 28, headY + headH - 4, 56, 16);
+ctx.fillRect(bodyCenterX - 30, headY + headH - 4, 60, 18);
 ctx.fillStyle = armorGray;
-ctx.fillRect(headX - 16, headY + 24, 16, 32);
-ctx.strokeRect(headX - 16, headY + 24, 16, 32);
-ctx.fillRect(headX + headW, headY + 24, 16, 32);
-ctx.strokeRect(headX + headW, headY + 24, 16, 32);
+ctx.fillRect(bodyCenterX - 20, headY + headH - 2, 8, 14);
+ctx.fillRect(bodyCenterX + 12, headY + headH - 2, 8, 14);
+// 耳部センサーポッド＆通信アンテナ
+ctx.fillStyle = armorGray;
+ctx.fillRect(headX - 18, headY + 22, 18, 36);
+ctx.strokeRect(headX - 18, headY + 22, 18, 36);
+ctx.fillRect(headX + headW, headY + 22, 18, 36);
+ctx.strokeRect(headX + headW, headY + 22, 18, 36);
 ctx.fillStyle = jointDark;
-ctx.fillRect(headX - 10, headY - 18, 5, 42);
-ctx.fillRect(headX + headW + 5, headY - 18, 5, 42);
-ctx.fillStyle = armorWhite;
+ctx.fillRect(headX - 11, headY - 22, 5, 44);
+ctx.fillRect(headX + headW + 6, headY - 22, 5, 44);
+ctx.fillStyle = isDying ? "#475569" : "#ef4444";
+ctx.fillRect(headX - 11, headY - 25, 5, 4);
+ctx.fillRect(headX + headW + 6, headY - 25, 5, 4);
+// 頭部メイン装甲
+const headGrad = ctx.createLinearGradient(headX, headY, headX + headW, headY + headH);
+headGrad.addColorStop(0, armorLight);
+headGrad.addColorStop(0.5, armorWhite);
+headGrad.addColorStop(1, armorGray);
+ctx.fillStyle = headGrad;
 ctx.beginPath();
-ctx.moveTo(headX + 12, headY);
-ctx.lineTo(headX + headW - 12, headY);
+ctx.moveTo(headX + 14, headY);
+ctx.lineTo(headX + headW - 14, headY);
 ctx.lineTo(headX + headW, headY + 22);
 ctx.lineTo(headX + headW - 6, headY + headH);
 ctx.lineTo(headX + 6, headY + headH);
@@ -650,66 +853,98 @@ ctx.lineTo(headX, headY + 22);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
-ctx.fillStyle = "#1e293b";
-ctx.fillRect(headX + 12, headY + 24, headW - 24, 28);
-const eyeOffsets = Array.of(-24, 24);
+// 額の装甲プレートとリベット
+ctx.fillStyle = armorGray;
+ctx.fillRect(headX + 24, headY + 4, headW - 48, 12);
+ctx.strokeRect(headX + 24, headY + 4, headW - 48, 12);
+drawRivets(headX + 28, headY + 10, headX + headW - 28, headY + 10, 4);
+// バイザー奥の暗部
+ctx.fillStyle = "#090d16";
+ctx.fillRect(headX + 12, headY + 23, headW - 24, 30);
+ctx.strokeRect(headX + 12, headY + 23, headW - 24, 30);
+// 複眼カメラアイ（レンズリング＋瞳孔）
+const eyeOffsets = Array.of(-25, 25);
 for (const eo of eyeOffsets) {
 const ex = bodyCenterX + eo;
 const ey = headY + 38;
-ctx.fillStyle = "#475569";
+ctx.fillStyle = "#334155";
 ctx.beginPath();
-ctx.arc(ex, ey, 13, 0, Math.PI * 2);
+ctx.arc(ex, ey, 14, 0, Math.PI * 2);
 ctx.fill();
+ctx.stroke();
 if (isDying) {
 ctx.fillStyle = "#0f172a";
 ctx.beginPath();
-ctx.arc(ex, ey, 9, 0, Math.PI * 2);
+ctx.arc(ex, ey, 9.5, 0, Math.PI * 2);
 ctx.fill();
 } else {
 const isAngryEye = midBoss.state === "jump_charge" || midBoss.state === "beam_attack";
 ctx.fillStyle = isHit ? "#ffffff" : (isAngryEye ? "#ef4444" : "#f97316");
 ctx.beginPath();
-ctx.arc(ex, ey, 9, 0, Math.PI * 2);
+ctx.arc(ex, ey, 9.5, 0, Math.PI * 2);
 ctx.fill();
 const lookX = Math.max(-3, Math.min(3, (player.x - bodyCenterX) * 0.01));
 ctx.fillStyle = "#fef08a";
 ctx.beginPath();
-ctx.arc(ex + lookX, ey - 1, 3.5, 0, Math.PI * 2);
+ctx.arc(ex + lookX, ey - 1, 3.8, 0, Math.PI * 2);
 ctx.fill();
 }
 }
+// 口元の排気スリット（3連ダクト）
 ctx.fillStyle = jointDark;
-ctx.fillRect(bodyCenterX - 20, headY + 58, 40, 4);
-ctx.fillRect(bodyCenterX - 16, headY + 65, 32, 4);
+ctx.fillRect(bodyCenterX - 24, headY + 58, 48, 3.5);
+ctx.fillRect(bodyCenterX - 20, headY + 64, 40, 3.5);
+ctx.fillRect(bodyCenterX - 16, headY + 70, 32, 3.5);
+// ------------------------------------------
+// 5. 巨大3本爪の足部・踏みつけ用スパイク＆泥濘
+// ------------------------------------------
 const toeLift = fallRatio * 16;
 for (const fx of feetXList) {
-const topY = footY + footH * 0.25 - toeLift;
+const topY = footY + footH * 0.22 - toeLift;
 const botY = footY + footH;
+// 足甲の重装甲ブロック
 ctx.fillStyle = armorWhite;
 ctx.beginPath();
-ctx.moveTo(fx + 18, topY);
-ctx.lineTo(fx + footW - 18, topY);
-ctx.lineTo(fx + footW, botY - 10);
+ctx.moveTo(fx + 16, topY);
+ctx.lineTo(fx + footW - 16, topY);
+ctx.lineTo(fx + footW, botY - 12);
 ctx.lineTo(fx + footW, botY);
 ctx.lineTo(fx, botY);
-ctx.lineTo(fx, botY - 10);
+ctx.lineTo(fx, botY - 12);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
+drawRivets(fx + 22, topY + 6, fx + footW - 22, topY + 6, 6);
+// 3本の独立可動式つま先装甲
 const toeW = footW / 3;
 for (let i = 0; i < 3; i++) {
 const tx = fx + i * toeW;
-ctx.fillStyle = i === 1 ? armorWhite : armorGray;
-ctx.fillRect(tx + 3, topY + 18, toeW - 6, botY - topY - 18);
-ctx.strokeRect(tx + 3, topY + 18, toeW - 6, botY - topY - 18);
-ctx.fillStyle = "#facc15";
-ctx.fillRect(tx + 8, botY - 10, toeW - 16, 6);
+ctx.fillStyle = i === 1 ? armorLight : armorGray;
+ctx.fillRect(tx + 3, topY + 16, toeW - 6, botY - topY - 16);
+ctx.strokeRect(tx + 3, topY + 16, toeW - 6, botY - topY - 16);
+// つま先の装甲スリット
+ctx.fillStyle = jointDark;
+ctx.fillRect(tx + 8, topY + 24, toeW - 16, 4);
+// 接地部の警戒ストライプ＆金属爪
+ctx.fillStyle = "#eab308";
+ctx.fillRect(tx + 6, botY - 11, toeW - 12, 7);
+ctx.fillStyle = jointDark;
+ctx.fillRect(tx + 12, botY - 11, 5, 7);
+ctx.fillRect(tx + toeW - 17, botY - 11, 5, 7);
 }
+// 泥濘の汚れ・苔・錆び跡
 if (!isHit) {
+ctx.fillStyle = mudDark;
+ctx.fillRect(fx + 4, botY - 18, footW - 8, 16);
+ctx.fillStyle = mudMoss;
+ctx.fillRect(fx + 14, topY + 10, 32, 12);
 ctx.fillStyle = rustColor;
-ctx.fillRect(fx + 14, topY + 8, 24, 14);
+ctx.fillRect(fx + footW - 44, topY + 8, 26, 14);
 }
 }
+// ------------------------------------------
+// 6. 処刑用レーザービーム演出
+// ------------------------------------------
 if (midBoss.state === "beam_attack") {
 const eyeY = headY + 38;
 const targetLeft = midBoss.leftFootX + midBoss.w;
@@ -718,17 +953,17 @@ const targetCenter = (targetLeft + targetRight) / 2;
 if (midBoss.beamProgress <= 0) {
 for (const eo of eyeOffsets) {
 const ex = bodyCenterX + eo;
-ctx.fillStyle = "rgba(239, 68, 68, 0.7)";
+ctx.fillStyle = "rgba(239, 68, 68, 0.75)";
 ctx.beginPath();
 ctx.arc(ex, eyeY, 18 + Math.sin(midBoss.stateTimer * 60) * 6, 0, Math.PI * 2);
 ctx.fill();
 }
 } else {
 const beamAlpha = midBoss.beamProgress;
-ctx.fillStyle = "rgba(239, 68, 68, " + (0.75 * beamAlpha) + ")";
+ctx.fillStyle = "rgba(239, 68, 68, " + (0.78 * beamAlpha) + ")";
 ctx.beginPath();
-ctx.moveTo(bodyCenterX - 32, eyeY);
-ctx.lineTo(bodyCenterX + 32, eyeY);
+ctx.moveTo(bodyCenterX - 34, eyeY);
+ctx.lineTo(bodyCenterX + 34, eyeY);
 ctx.lineTo(targetRight + 10, floor.y);
 ctx.lineTo(targetLeft - 10, floor.y);
 ctx.closePath();
@@ -767,6 +1002,9 @@ function drawMidBoss() {
 if (!midBoss || !midBoss.alive) {
 return;
 }
+// ------------------------------------------
+// STAGE 2：泥濘の鋼鉄巨兵
+// ------------------------------------------
 if (midBoss.type === "mech") {
 const isHit = midBoss.hitTimer > 0;
 if (midBoss.state === "entering" || midBoss.state === "stomp_lock") {
@@ -809,6 +1047,9 @@ ctx.font = "14px monospace";
 }
 return;
 }
+// ------------------------------------------
+// STAGE 1：呪われた大樹
+// ------------------------------------------
 for (const r of rootAttacks) {
 const rcx = r.x + r.w / 2;
 if (r.phase === "warn") {
@@ -834,7 +1075,11 @@ ctx.textAlign = "left";
 ctx.font = "14px monospace";
 } else if (r.currentH > 0) {
 const topY = floor.y - r.currentH;
-ctx.fillStyle = "#57534e";
+const rootGrad = ctx.createLinearGradient(r.x, 0, r.x + r.w, 0);
+rootGrad.addColorStop(0, "#78716c");
+rootGrad.addColorStop(0.5, "#57534e");
+rootGrad.addColorStop(1, "#292524");
+ctx.fillStyle = rootGrad;
 ctx.strokeStyle = "#1c1917";
 ctx.lineWidth = 2;
 ctx.beginPath();
@@ -846,6 +1091,7 @@ ctx.lineTo(r.x + r.w, floor.y);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
+// 根の繊維ラインと棘
 ctx.beginPath();
 ctx.moveTo(rcx - 2, floor.y);
 ctx.lineTo(rcx - 1, topY + 18);
@@ -875,62 +1121,119 @@ const w = midBoss.w;
 const h = midBoss.h;
 const cx = x + w / 2;
 const isHit = midBoss.hitTimer > 0;
-drawWrigglingBranch(x + 28, y + 6,  -1.85, 46, 7, 0.0, isHit, witherRatio);
-drawWrigglingBranch(x + 68, y + 8,  -0.75, 42, 6, 1.5, isHit, witherRatio);
-drawWrigglingBranch(x + 14, y + 52, -2.55, 58, 9, 0.8, isHit, witherRatio);
-drawWrigglingBranch(x + 18, y + 72,  2.85, 44, 6, 2.2, isHit, witherRatio);
-drawWrigglingBranch(x + w - 14, y + 48, -0.45, 56, 9, 1.2, isHit, witherRatio);
-drawWrigglingBranch(x + w - 16, y + 68,  0.25, 42, 6, 2.9, isHit, witherRatio);
-ctx.fillStyle = isHit ? "#fef08a" : (isDying ? "#44403c" : "#78716c");
+// 背後からうねる6本の古木の枝
+drawWrigglingBranch(x + 28, y + 6,  -1.85, 48, 8, 0.0, isHit, witherRatio);
+drawWrigglingBranch(x + 68, y + 8,  -0.75, 44, 7, 1.5, isHit, witherRatio);
+drawWrigglingBranch(x + 14, y + 52, -2.55, 62, 10, 0.8, isHit, witherRatio);
+drawWrigglingBranch(x + 18, y + 72,  2.85, 46, 7, 2.2, isHit, witherRatio);
+drawWrigglingBranch(x + w - 14, y + 48, -0.45, 60, 10, 1.2, isHit, witherRatio);
+drawWrigglingBranch(x + w - 16, y + 68,  0.25, 44, 7, 2.9, isHit, witherRatio);
+// 巨木の幹
+const trunkGrad = ctx.createLinearGradient(x, 0, x + w, 0);
+if (isHit) {
+trunkGrad.addColorStop(0, "#fef08a");
+trunkGrad.addColorStop(1, "#eab308");
+} else if (isDying) {
+trunkGrad.addColorStop(0, "#57534e");
+trunkGrad.addColorStop(1, "#292524");
+} else {
+trunkGrad.addColorStop(0, "#8c7f73");
+trunkGrad.addColorStop(0.45, "#685d54");
+trunkGrad.addColorStop(1, "#3f3832");
+}
+ctx.fillStyle = trunkGrad;
 ctx.strokeStyle = "#1c1917";
 ctx.lineWidth = 2.2;
 ctx.beginPath();
 ctx.moveTo(x + 16, y + 8);
 ctx.lineTo(x + w - 16, y + 8);
 ctx.lineTo(x + w - 10, y + h - 22);
-ctx.lineTo(x + w + 12, y + h);
-ctx.lineTo(x - 12, y + h);
+ctx.lineTo(x + w + 14, y + h);
+ctx.lineTo(x - 14, y + h);
 ctx.lineTo(x + 10, y + h - 22);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
+// 頭頂部の切り株断面と年輪
 ctx.fillStyle = isHit ? "#eab308" : (isDying ? "#1c1917" : "#451a03");
 ctx.beginPath();
-ctx.ellipse(cx, y + 8, w / 2 - 16, 6, 0, 0, Math.PI * 2);
+ctx.ellipse(cx, y + 8, w / 2 - 16, 6.5, 0, 0, Math.PI * 2);
 ctx.fill();
 ctx.stroke();
+if (!isHit) {
+ctx.strokeStyle = "#78350f";
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.ellipse(cx, y + 8, w / 2 - 23, 4, 0, 0, Math.PI * 2);
+ctx.stroke();
+ctx.beginPath();
+ctx.ellipse(cx, y + 8, w / 2 - 30, 2, 0, 0, Math.PI * 2);
+ctx.stroke();
+}
+// 樹皮の深い亀裂・節目
 ctx.strokeStyle = "#1c1917";
-ctx.lineWidth = 1.4;
-const barkLines = Array.of(24, 34, 62, 72);
+ctx.lineWidth = 1.5;
+const barkLines = Array.of(22, 33, 63, 74);
 for (const bx of barkLines) {
 ctx.beginPath();
 ctx.moveTo(x + bx, y + 14);
-ctx.lineTo(x + bx + (bx < 48 ? -4 : 4), y + h - 4);
+ctx.lineTo(x + bx + (bx < 48 ? -3 : 3), y + 48);
+ctx.lineTo(x + bx + (bx < 48 ? -5 : 5), y + h - 4);
 ctx.stroke();
 }
-for (let rx = x + 18; rx <= x + w - 18; rx += 9) {
+// 幹にこびりつく苔と呪いの菌糸
+if (!isHit && witherRatio < 0.6) {
+ctx.fillStyle = "#365314";
+ctx.beginPath();
+ctx.arc(x + 20, y + 26, 8, 0, Math.PI * 2);
+ctx.arc(x + 28, y + 29, 6, 0, Math.PI * 2);
+ctx.arc(x + w - 18, y + h - 18, 9, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#65a30d";
+ctx.beginPath();
+ctx.arc(x + 22, y + 25, 4, 0, Math.PI * 2);
+ctx.arc(x + w - 19, y + h - 19, 4.5, 0, Math.PI * 2);
+ctx.fill();
+}
+// 根元の張り出し線
+ctx.strokeStyle = "#1c1917";
+ctx.lineWidth = 1.5;
+for (let rx = x + 16; rx <= x + w - 16; rx += 8) {
 ctx.beginPath();
 ctx.moveTo(rx, y + 76);
-ctx.lineTo(rx + (rx - cx) * 0.25, y + h);
+ctx.lineTo(rx + (rx - cx) * 0.28, y + h);
 ctx.stroke();
 }
+// 険しい眉間のシワと眉骨
 ctx.strokeStyle = "#1c1917";
-ctx.lineWidth = 2.5;
+ctx.lineWidth = 2.8;
 ctx.beginPath();
-ctx.moveTo(cx - 22, y + 34);
+ctx.moveTo(cx - 24, y + 32);
 ctx.lineTo(cx - 4, y + 43);
 ctx.lineTo(cx + 4, y + 43);
-ctx.lineTo(cx + 22, y + 34);
+ctx.lineTo(cx + 24, y + 32);
 ctx.stroke();
-const eyeOffsets = Array.of(-13, 13);
+ctx.lineWidth = 1.2;
+ctx.beginPath();
+ctx.moveTo(cx - 3, y + 31);
+ctx.lineTo(cx - 3, y + 41);
+ctx.moveTo(cx + 3, y + 31);
+ctx.lineTo(cx + 3, y + 41);
+ctx.stroke();
+// 窪んだ眼窩と燃える呪いの瞳
+const eyeOffsets = Array.of(-14, 14);
 for (const eyeOffset of eyeOffsets) {
 const ex = cx + eyeOffset;
 const ey = y + 48;
 ctx.fillStyle = "#1c1917";
 ctx.beginPath();
-ctx.arc(ex, ey, 8.5, 0, Math.PI * 2);
+ctx.arc(ex, ey, 9.5, 0, Math.PI * 2);
 ctx.fill();
 if (!isDying) {
+ctx.fillStyle = "rgba(239, 68, 68, 0.35)";
+ctx.beginPath();
+ctx.arc(ex, ey, 11, 0, Math.PI * 2);
+ctx.fill();
 ctx.fillStyle = "#ef4444";
 ctx.beginPath();
 ctx.arc(ex, ey, 6.5, 0, Math.PI * 2);
@@ -941,22 +1244,36 @@ ctx.arc(ex, ey, 2.5, 0, Math.PI * 2);
 ctx.fill();
 }
 }
-ctx.fillStyle = "#1c1917";
+// 裂けた大口と不揃いな木片の牙
+ctx.fillStyle = "#0c0a09";
 ctx.beginPath();
-ctx.moveTo(cx - 18, y + 69);
-ctx.quadraticCurveTo(cx, y + 58, cx + 18, y + 69);
-ctx.quadraticCurveTo(cx, y + 65, cx - 18, y + 69);
+ctx.moveTo(cx - 20, y + 70);
+ctx.quadraticCurveTo(cx, y + 56, cx + 20, y + 70);
+ctx.quadraticCurveTo(cx, y + 74, cx - 20, y + 70);
 ctx.closePath();
 ctx.fill();
-ctx.fillStyle = isDying ? "#78716c" : "#f5f5f4";
-ctx.fillRect(cx - 12, y + 63, 24, 4);
-ctx.strokeStyle = "#1c1917";
-ctx.lineWidth = 1;
-for (let tx = cx - 8; tx <= cx + 8; tx += 4) {
-ctx.beginPath();
-ctx.moveTo(tx, y + 63);
-ctx.lineTo(tx, y + 67);
 ctx.stroke();
+const fangColor = isDying ? "#78716c" : "#e7e5e4";
+ctx.fillStyle = fangColor;
+// 上顎の牙
+const upperFangs = Array.of(-12, -4, 4, 12);
+for (const fx of upperFangs) {
+ctx.beginPath();
+ctx.moveTo(cx + fx - 2.5, y + 63);
+ctx.lineTo(cx + fx + 2.5, y + 63);
+ctx.lineTo(cx + fx, y + 68);
+ctx.closePath();
+ctx.fill();
+}
+// 下顎の牙
+const lowerFangs = Array.of(-8, 0, 8);
+for (const fx of lowerFangs) {
+ctx.beginPath();
+ctx.moveTo(cx + fx - 2, y + 71);
+ctx.lineTo(cx + fx + 2, y + 71);
+ctx.lineTo(cx + fx, y + 66.5);
+ctx.closePath();
+ctx.fill();
 }
 ctx.restore();
 if (!isDying) {

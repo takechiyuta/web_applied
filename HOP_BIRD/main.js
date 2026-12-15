@@ -1207,7 +1207,7 @@ if (gameState === "clear") {
 if (selectedStage === STAGES.length - 1) {
 ctx.fillStyle = "#ffffff";
 ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-drawMessage("ALL STAGES CLEAR!", "神の裁きは、彼に届かなかった。 Enter to return");
+drawMessage("ALL STAGES CLEAR!", "Divine judgment failed to reach him. Enter to return");
 } else {
 drawMessage("STAGE CLEAR!", "中ボスを撃破した！ Enter/クリックでマップへ");
 }
