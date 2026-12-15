@@ -43,7 +43,7 @@ function drawStage() {
 
     // 遠景の巨木シルエットと霧
     ctx.fillStyle = "rgba(8, 22, 18, 0.75)";
-    const farTrees =;
+    const farTrees = Array.of(70, 155, 240, 345, 430, 515, 585);
     for (let i = 0; i < farTrees.length; i++) {
       const tx = farTrees[i];
       const tw = 22 + (i % 3) * 10;
@@ -85,7 +85,7 @@ function drawStage() {
     // 垂れ下がる蔦
     ctx.strokeStyle = "#071510";
     ctx.lineWidth = 2;
-    const vines =;
+    const vines = Array.of(140, 195, 290, 395, 480);
     for (let i = 0; i < vines.length; i++) {
       const vx = vines[i];
       const vh = 65 + (i % 3) * 35;
@@ -143,11 +143,11 @@ function drawStage() {
     ctx.fill();
 
     // 崩落した石造りの建築群
-    const ruins = [
+    const ruins = Array.of(
       { x: 55,  y: 130, w: 92,  h: 190 },
       { x: 245, y: 78,  w: 105, h: 242 },
       { x: 385, y: 118, w: 118, h: 202 }
-    ];
+    );
     for (const b of ruins) {
       ctx.fillStyle = "#1f242d";
       ctx.fillRect(b.x, b.y, b.w, b.h);
@@ -208,13 +208,13 @@ function drawStage() {
     ctx.fillRect(475, 15, 36, 305);
     ctx.fillRect(535, 45, 28, 275);
 
-    const shacks = [
+    const shacks = Array.of(
       { x: 8,   y: 145, w: 122, h: 175, wall: "#1c1f24", roof: "#2c251d" },
       { x: 118, y: 182, w: 112, h: 138, wall: "#23262c", roof: "#36281e" },
       { x: 245, y: 115, w: 134, h: 205, wall: "#17191d", roof: "#292d24" },
       { x: 368, y: 170, w: 115, h: 150, wall: "#1f2228", roof: "#38291d" },
       { x: 498, y: 152, w: 135, h: 168, wall: "#16181c", roof: "#2b2927" }
-    ];
+    );
     for (const s of shacks) {
       ctx.fillStyle = s.wall;
       ctx.fillRect(s.x, s.y, s.w, s.h);
@@ -280,12 +280,12 @@ function drawStage() {
     ctx.arc(320, 118, 18, 0, Math.PI * 2);
     ctx.stroke();
 
-    const towers = [
+    const towers = Array.of(
       { x: 12,  y: 65,  w: 110, h: 255 },
       { x: 162, y: 85,  w: 92,  h: 235 },
       { x: 408, y: 95,  w: 92,  h: 225 },
       { x: 522, y: 60,  w: 108, h: 260 }
-    ];
+    );
     for (const t of towers) {
       ctx.fillStyle = "#070c14";
       ctx.fillRect(t.x, t.y, t.w, t.h);
@@ -320,7 +320,7 @@ function drawStage() {
     // 後光の放射
     const halo = ctx.createRadialGradient(320, 115, 10, 320, 115, 220);
     halo.addColorStop(0, "rgba(255, 255, 255, 0.85)");
-    halo.addColorStop(0.45, "rgba(253, 224, 71, 0.35)");
+halo.addColorStop(0.45, "rgba(253, 224, 71, 0.35)");
 halo.addColorStop(1, "rgba(253, 224, 71, 0)");
 ctx.fillStyle = halo;
 ctx.beginPath();
@@ -328,14 +328,14 @@ ctx.arc(320, 115, 220, 0, Math.PI * 2);
 ctx.fill();
 // 重厚な聖雲
 ctx.fillStyle = "rgba(248, 250, 252, 0.78)";
-const clouds = [
+const clouds = Array.of(
 { x: 55,  y: 215, r: 85 },
 { x: 130, y: 255, r: 80 },
 { x: 85,  y: 155, r: 70 },
 { x: 585, y: 215, r: 85 },
 { x: 510, y: 255, r: 80 },
 { x: 555, y: 155, r: 70 }
-];
+);
 for (const c of clouds) {
 ctx.beginPath();
 ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
