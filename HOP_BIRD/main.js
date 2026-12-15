@@ -225,17 +225,9 @@ document.addEventListener("keydown", (e) => {
 
   if (gameState === "title") {
     if (e.code === "ArrowUp" || e.code === "KeyW") {
-      const nextIdx = (titleMenuIndex + TITLE_MENU_ITEMS.length - 1) % TITLE_MENU_ITEMS.length;
-      if (nextIdx !== titleMenuIndex && typeof playHoverSe === "function") {
-        playHoverSe();
-      }
-      titleMenuIndex = nextIdx;
+      titleMenuIndex = (titleMenuIndex + TITLE_MENU_ITEMS.length - 1) % TITLE_MENU_ITEMS.length;
     } else if (e.code === "ArrowDown" || e.code === "KeyS") {
-      const nextIdx = (titleMenuIndex + 1) % TITLE_MENU_ITEMS.length;
-      if (nextIdx !== titleMenuIndex && typeof playHoverSe === "function") {
-        playHoverSe();
-      }
-      titleMenuIndex = nextIdx;
+      titleMenuIndex = (titleMenuIndex + 1) % TITLE_MENU_ITEMS.length;
     } else if (e.code === "Enter" || e.code === "Space") {
       executeTitleMenuSelection(titleMenuIndex);
     }
@@ -256,17 +248,9 @@ document.addEventListener("keydown", (e) => {
     }
 
     if (e.code === "ArrowUp" || e.code === "KeyW") {
-      const nextIdx = (saveSlotIndex + 3) % 4;
-      if (nextIdx !== saveSlotIndex && typeof playHoverSe === "function") {
-        playHoverSe();
-      }
-      saveSlotIndex = nextIdx;
+      saveSlotIndex = (saveSlotIndex + 3) % 4;
     } else if (e.code === "ArrowDown" || e.code === "KeyS") {
-      const nextIdx = (saveSlotIndex + 1) % 4;
-      if (nextIdx !== saveSlotIndex && typeof playHoverSe === "function") {
-        playHoverSe();
-      }
-      saveSlotIndex = nextIdx;
+      saveSlotIndex = (saveSlotIndex + 1) % 4;
     } else if (e.code === "Enter" || e.code === "Space") {
       if (saveSlotIndex === 3) {
         if (typeof playSelectSe === "function") {
@@ -309,17 +293,9 @@ document.addEventListener("keydown", (e) => {
     }
 
     if (e.code === "ArrowUp" || e.code === "KeyW") {
-      const nextCur = (optionCursor + 2) % 3;
-      if (nextCur !== optionCursor && typeof playHoverSe === "function") {
-        playHoverSe();
-      }
-      optionCursor = nextCur;
+      optionCursor = (optionCursor + 2) % 3;
     } else if (e.code === "ArrowDown" || e.code === "KeyS") {
-      const nextCur = (optionCursor + 1) % 3;
-      if (nextCur !== optionCursor && typeof playHoverSe === "function") {
-        playHoverSe();
-      }
-      optionCursor = nextCur;
+      optionCursor = (optionCursor + 1) % 3;
     } else if (optionCursor === 0 && (e.code === "ArrowLeft" || e.code === "KeyA")) {
       if (typeof setMasterVolume === "function") {
         setMasterVolume(Math.round((curVol - 0.05) * 100) / 100);
@@ -356,88 +332,60 @@ document.addEventListener("keydown", (e) => {
     if (gameState === "play") {
       gameState = "pause";
     } else if (gameState === "pause") {
-gameState = "play";
-}
-}
-if (e.code === "KeyT" && gameState === "pause") {
-if (typeof playSelectSe === "function") {
-playSelectSe();
-}
-returnToTitle(true, true);
-}
+      gameState = "play";
+    }
+  }
+  if (e.code === "KeyT" && gameState === "pause") {
+    if (typeof playSelectSe === "function") {
+      playSelectSe();
+    }
+    returnToTitle(true, true);
+  }
 });
+
 // ==========================================
-// マウス操作（選択肢ホバー時に「フォン…」というSEを再生）
+// マウス操作（カーソル移動時は無音・決定時のみ sentakusi_SE.mp3 再生）
 // ==========================================
 function updateVolumeFromMouseX(mx) {
-const barX = 230;
-const barW = 220;
-const ratio = Math.max(0, Math.min(1, (mx - barX) / barW));
-if (typeof setMasterVolume === "function") {
-setMasterVolume(Math.round(ratio * 100) / 100);
+  const barX = 230;
+  const barW = 220;
+  const ratio = Math.max(0, Math.min(1, (mx - barX) / barW));
+  if (typeof setMasterVolume === "function") {
+    setMasterVolume(Math.round(ratio * 100) / 100);
+  }
 }
-}
+
 canvas.addEventListener("pointermove", () => {
-if (gameState === "loading" || fadeMode === "out") {
-return;
-}
-if (gameState === "title") {
-for (let i = 0; i < TITLE_MENU_ITEMS.length; i++) {
-const itemY = 266 + i * 26;
+  if (gameState === "loading" || fadeMode === "out") {
+    return;
+  }
+  if (gameState === "title") {
+    for (let i = 0; i < TITLE_MENU_ITEMS.length; i++) {
+      const itemY = 266 + i * 26;
 if (mouse.x >= 210 && mouse.x <= 430 && mouse.y >= itemY - 13 && mouse.y <= itemY + 9) {
-if (titleMenuIndex !== i) {
 titleMenuIndex = i;
-if (typeof playHoverSe === "function") {
-playHoverSe();
-}
-}
 }
 }
 } else if (gameState === "save_select" && !confirmOverwrite) {
 for (let i = 0; i < 3; i++) {
 const boxY = 92 + i * 64;
 if (mouse.x >= 130 && mouse.x <= 510 && mouse.y >= boxY && mouse.y <= boxY + 52) {
-if (saveSlotIndex !== i) {
 saveSlotIndex = i;
-if (typeof playHoverSe === "function") {
-playHoverSe();
-}
-}
 }
 }
 if (mouse.x >= 250 && mouse.x <= 390 && mouse.y >= 295 && mouse.y <= 325) {
-if (saveSlotIndex !== 3) {
 saveSlotIndex = 3;
-if (typeof playHoverSe === "function") {
-playHoverSe();
-}
-}
 }
 } else if (gameState === "option" && !confirmDateReset) {
 if (isDraggingVolume) {
 updateVolumeFromMouseX(mouse.x);
 } else {
 if (mouse.x >= 215 && mouse.x <= 465 && mouse.y >= 115 && mouse.y <= 155) {
-if (optionCursor !== 0) {
 optionCursor = 0;
-if (typeof playHoverSe === "function") {
-playHoverSe();
-}
-}
 } else if (mouse.x >= 220 && mouse.x <= 420 && mouse.y >= 188 && mouse.y <= 224) {
-if (optionCursor !== 1) {
 optionCursor = 1;
-if (typeof playHoverSe === "function") {
-playHoverSe();
-}
-}
 } else if (mouse.x >= 250 && mouse.x <= 390 && mouse.y >= 265 && mouse.y <= 298) {
-if (optionCursor !== 2) {
 optionCursor = 2;
-if (typeof playHoverSe === "function") {
-playHoverSe();
-}
-}
 }
 }
 }

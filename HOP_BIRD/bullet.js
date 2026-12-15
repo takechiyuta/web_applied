@@ -58,11 +58,6 @@ function shoot() {
   player.facing = Math.cos(angle) >= 0 ? 1 : -1;
   player.slashTimer = player.slashDuration;
 
-  // 斬撃を出した瞬間に「ヴン…」という斬撃SEを鳴らす
-  if (typeof playSlashSe === "function") {
-    playSlashSe();
-  }
-
   const tipX = pcx + Math.cos(angle) * 24;
   const tipY = pcy + Math.sin(angle) * 24;
   bullets.push(createBullet(tipX, tipY, angle));
