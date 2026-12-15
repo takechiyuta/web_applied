@@ -2,7 +2,7 @@
 
 const BULLET_SPEED = 520;
 const BULLET_ACCEL = 750;
-const BULLET_SIZE = 14; // 以前の弾(8px)よりほんの少しだけ大きいサイズ
+const BULLET_SIZE = 14;
 const SHOOT_TIME = 0.25;
 
 // ブラウザの右クリックメニューが出ないようにする
@@ -34,6 +34,18 @@ function resetBullets() {
   shootTimer = 0;
 }
 
+// クリックイベントから最新のマウス座標（640x360基準）を同期する
+function syncMouseFromPointerEvent(e) {
+  if (!e || typeof e.clientX !== "number") {
+    return;
+  }
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    mouse.x = (e.clientX - rect.left) * (GAME_WIDTH / rect.width);
+    mouse.y = (e.clientY - rect.top) * (GAME_HEIGHT / rect.height);
+  }
+}
+
 function shoot() {
   // 大攻撃中または剣が地面に埋まっている間は通常攻撃できない
   if (player.heavyState !== "none") {
@@ -57,13 +69,18 @@ function shoot() {
   shootTimer = SHOOT_TIME;
 }
 
-// 右クリックで大攻撃を開始する
+// 右クリックで大攻撃を開始する（左右どちらの方向にも向ける）
 function startHeavyAttack() {
   if (player.heavyState !== "none") {
     return;
   }
   const pcx = player.x + player.w / 2;
-  player.facing = (mouse.x - pcx) >= 0 ? 1 : -1;
+  const diffX = mouse.x - pcx;
+  if (diffX < 0) {
+    player.facing = -1;
+  } else if (diffX > 0) {
+    player.facing = 1;
+  }
   player.heavyState = "windup";
   player.heavyTimer = 0;
   player.heavyHitDone = false;
@@ -73,11 +90,12 @@ canvas.addEventListener("pointerdown", (e) => {
   if (gameState !== "play") {
     return;
   }
+  // クリックした瞬間の座標を必ず反映してから左右判定を行う
+  syncMouseFromPointerEvent(e);
+
   if (e.button === 0) {
-    // 左クリック：剣を振り下ろして水色の斬撃を飛ばす
     shoot();
   } else if (e.button === 2) {
-    // 右クリック：大きく振りかぶる大攻撃（ダメージ10・外すと剣が埋まる）
     startHeavyAttack();
   }
 });
