@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>HOP BIRD</title>
+  <title>GOD'S JUDGMENT</title>
   <link id="favicon" rel="icon" href="data:,">
   <link rel="preconnect" href="https://googleapis.com">
   <link rel="preconnect" href="https://gstatic.com" crossorigin>
@@ -36,22 +36,20 @@
     }
   </style>
   <script>
-    // ブラウザのタブ（ファビコン）にひよこの画像をセットする
-    window.addEventListener("DOMContentLoaded", () => {
-      const img = new Image();
-      img.src = "7-3_bird.png";
-      img.onload = () => {
+    // ブラウザのタブ（ファビコン）に現在のプレイヤー（黒鋼の騎士）をセットする
+    window.addEventListener("load", () => {
+      if (typeof playerImg !== "undefined" && playerImg) {
         const c = document.createElement("canvas");
         c.width = 32;
         c.height = 32;
         const fctx = c.getContext("2d");
         fctx.imageSmoothingEnabled = false;
-        fctx.drawImage(img, 0, 0, 32, 32, 0, 0, 32, 32);
+        fctx.drawImage(playerImg, 0, 0, 32, 32, 0, 0, 32, 32);
         const link = document.getElementById("favicon");
         if (link) {
           link.href = c.toDataURL("image/png");
         }
-      };
+      }
     });
   </script>
 </head>

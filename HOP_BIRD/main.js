@@ -20,6 +20,7 @@ let loadingNextState = "map";
 let loadingKeepBgm = false;
 
 // タイトル・メニュー用状態
+let titleMenuStarted = false;
 const TITLE_MENU_ITEMS = Array.of("NEW GAME", "CONTINUE", "OPTION");
 let titleMenuIndex = 0;
 
@@ -114,6 +115,7 @@ function returnToTitle(withLoading = false, fadeBgm = withLoading) {
 
 function activateAdminStageJump(stageIdx) {
   isAdminMode = true;
+  titleMenuStarted = true;
   unlockedStage = STAGES.length - 1;
   selectedStage = stageIdx;
   mapBirdX = STAGES[stageIdx].x;
@@ -125,6 +127,23 @@ function activateAdminStageJump(stageIdx) {
 
   adminNoticeText = "ADMIN MODE : " + STAGES[stageIdx].name + " へ移動（無敵ON）";
   adminNoticeTimer = 1.8;
+}
+
+function unlockTitleMenu() {
+  if (titleMenuStarted) {
+    return;
+  }
+  titleMenuStarted = true;
+  titleMenuIndex = 0;
+  if (typeof initAudio === "function") {
+    initAudio();
+  }
+  if (typeof updateBgm === "function") {
+    updateBgm("title", selectedStage);
+  }
+  if (typeof playSelectSe === "function") {
+    playSelectSe();
+  }
 }
 
 function executeTitleMenuSelection(idx) {
@@ -224,6 +243,13 @@ document.addEventListener("keydown", (e) => {
   }
 
   if (gameState === "title") {
+    if (!titleMenuStarted) {
+      if (e.code === "Enter" || e.code === "Space") {
+        unlockTitleMenu();
+      }
+      return;
+    }
+
     if (e.code === "ArrowUp" || e.code === "KeyW") {
       titleMenuIndex = (titleMenuIndex + TITLE_MENU_ITEMS.length - 1) % TITLE_MENU_ITEMS.length;
     } else if (e.code === "ArrowDown" || e.code === "KeyS") {
@@ -344,24 +370,26 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ==========================================
-// マウス操作（カーソル移動時は無音・決定時のみ sentakusi_SE.mp3 再生）
+// マウス操作
 // ==========================================
 function updateVolumeFromMouseX(mx) {
-  const barX = 230;
-  const barW = 220;
-  const ratio = Math.max(0, Math.min(1, (mx - barX) / barW));
-  if (typeof setMasterVolume === "function") {
-    setMasterVolume(Math.round(ratio * 100) / 100);
-  }
+const barX = 230;
+const barW = 220;
+const ratio = Math.max(0, Math.min(1, (mx - barX) / barW));
+if (typeof setMasterVolume === "function") {
+setMasterVolume(Math.round(ratio * 100) / 100);
 }
-
+}
 canvas.addEventListener("pointermove", () => {
-  if (gameState === "loading" || fadeMode === "out") {
-    return;
-  }
-  if (gameState === "title") {
-    for (let i = 0; i < TITLE_MENU_ITEMS.length; i++) {
-      const itemY = 266 + i * 26;
+if (gameState === "loading" || fadeMode === "out") {
+return;
+}
+if (gameState === "title") {
+if (!titleMenuStarted) {
+return;
+}
+for (let i = 0; i < TITLE_MENU_ITEMS.length; i++) {
+const itemY = 266 + i * 26;
 if (mouse.x >= 210 && mouse.x <= 430 && mouse.y >= itemY - 13 && mouse.y <= itemY + 9) {
 titleMenuIndex = i;
 }
@@ -398,6 +426,13 @@ if (gameState === "loading" || fadeMode === "out") {
 return;
 }
 if (gameState === "title") {
+if (!titleMenuStarted) {
+const startY = 286;
+if (mouse.x >= 200 && mouse.x <= 440 && mouse.y >= startY - 18 && mouse.y <= startY + 12) {
+unlockTitleMenu();
+}
+return;
+}
 for (let i = 0; i < TITLE_MENU_ITEMS.length; i++) {
 const itemY = 266 + i * 26;
 if (mouse.x >= 210 && mouse.x <= 430 && mouse.y >= itemY - 13 && mouse.y <= itemY + 9) {
@@ -789,7 +824,7 @@ const wFirst = ctx.measureText(firstChar).width;
 const wLast = ctx.measureText(lastChar).width;
 ctx.font = midFont;
 const wMid = ctx.measureText(middleStr).width;
-const spacing = 4;
+const spacing = 3;
 const totalW = wFirst + wMid + wLast + spacing * 2;
 let curX = centerX - totalW / 2;
 ctx.fillStyle = "#ffffff";
@@ -802,22 +837,44 @@ ctx.fillText(middleStr, curX, baseY);
 curX += wMid + spacing;
 ctx.font = bigFont;
 ctx.fillText(lastChar, curX, baseY + 3);
-const lineGrad = ctx.createLinearGradient(centerX - 190, 0, centerX + 190, 0);
+const lineGrad = ctx.createLinearGradient(centerX - 230, 0, centerX + 230, 0);
 lineGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
 lineGrad.addColorStop(0.5, "rgba(255, 255, 255, 0.45)");
 lineGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
 ctx.fillStyle = lineGrad;
-ctx.fillRect(centerX - 190, baseY + 12, 380, 1);
+ctx.fillRect(centerX - 230, baseY + 12, 460, 1);
 ctx.restore();
 }
 function drawSoulsTitleScreen() {
 drawSoulsBackgroundCrest(1.0);
-drawSoulsTitleLogo("HOP BIRD", GAME_WIDTH / 2, 162, 46);
+drawSoulsTitleLogo("GOD'S JUDGMENT", GAME_WIDTH / 2, 162, 38);
 if (typeof hasCrown !== "undefined" && hasCrown) {
 drawCrown(GAME_WIDTH / 2, 30, 1.3);
 }
 ctx.save();
 ctx.textAlign = "center";
+if (!titleMenuStarted) {
+const startY = 286;
+const isHovered = mouse.x >= 200 && mouse.x <= 440 && mouse.y >= startY - 18 && mouse.y <= startY + 12;
+const pulseAlpha = isHovered ? 1.0 : (0.7 + Math.sin(titleTime * 3.2) * 0.25);
+const selGrad = ctx.createLinearGradient(GAME_WIDTH / 2 - 145, 0, GAME_WIDTH / 2 + 145, 0);
+selGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+selGrad.addColorStop(0.5, isHovered ? "rgba(218, 178, 92, 0.34)" : "rgba(218, 178, 92, 0.18)");
+selGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+ctx.fillStyle = selGrad;
+ctx.fillRect(GAME_WIDTH / 2 - 145, startY - 15, 290, 22);
+ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+ctx.fillRect(GAME_WIDTH / 2 - 110, startY - 15, 220, 0.8);
+ctx.fillRect(GAME_WIDTH / 2 - 110, startY + 6, 220, 0.8);
+ctx.font = "700 16px 'Cinzel', Georgia, serif";
+ctx.fillStyle = "rgba(255, 255, 255, " + pulseAlpha + ")";
+ctx.fillText("GAME PLAY", GAME_WIDTH / 2, startY);
+ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+ctx.font = "10px 'Cinzel', sans-serif";
+ctx.fillText("PRESS ENTER OR CLICK TO START", GAME_WIDTH / 2, 352);
+ctx.restore();
+return;
+}
 for (let i = 0; i < TITLE_MENU_ITEMS.length; i++) {
 const itemY = 266 + i * 26;
 const isSelected = i === titleMenuIndex;
@@ -1150,7 +1207,7 @@ if (gameState === "clear") {
 if (selectedStage === STAGES.length - 1) {
 ctx.fillStyle = "#ffffff";
 ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-drawMessage("ALL STAGES CLEAR!", "創造神を超え、新たな世界が幕を開けた！ (Enter/クリックでタイトルへ)");
+drawMessage("ALL STAGES CLEAR!", "神の裁きは、彼に届かなかった。 Enter to return");
 } else {
 drawMessage("STAGE CLEAR!", "中ボスを撃破した！ Enter/クリックでマップへ");
 }
