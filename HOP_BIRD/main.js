@@ -1079,15 +1079,86 @@ ctx.fillText("NO", 390, 216);
 }
 ctx.restore();
 }
-function drawMessage(text, sub) {
-ctx.fillStyle = "rgba(11, 16, 32, 0.84)";
-ctx.fillRect(50, 105, GAME_WIDTH - 100, 115);
-ctx.fillStyle = "#e8eeff";
+// ==========================================
+// クリア / ゲームオーバー / ポーズ演出バナー
+// ==========================================
+function drawMessage(text, sub, theme = "gold") {
+const centerX = GAME_WIDTH / 2;
+const bandY = 108;
+const bandH = 126;
+ctx.save();
+// 1. 画面横幅いっぱいに広がる漆黒グラデーション帯（灰色の箱を廃止）
+const bgGrad = ctx.createLinearGradient(0, bandY, 0, bandY + bandH);
+bgGrad.addColorStop(0.0, "rgba(4, 4, 6, 0.0)");
+bgGrad.addColorStop(0.18, "rgba(4, 4, 6, 0.88)");
+bgGrad.addColorStop(0.82, "rgba(4, 4, 6, 0.88)");
+bgGrad.addColorStop(1.0, "rgba(4, 4, 6, 0.0)");
+ctx.fillStyle = bgGrad;
+ctx.fillRect(0, bandY, GAME_WIDTH, bandH);
+// テーマカラー（クリア＝黄金、ゲームオーバー＝深紅、ポーズ＝白銀）
+const lineMain = theme === "crimson"
+? "rgba(220, 38, 38, 0.85)"
+: (theme === "silver" ? "rgba(203, 213, 225, 0.7)" : "rgba(229, 193, 108, 0.88)");
+const glowColor = theme === "crimson"
+? "rgba(239, 68, 68, 0.55)"
+: (theme === "silver" ? "rgba(226, 232, 240, 0.35)" : "rgba(250, 204, 21, 0.55)");
+const titleColor = theme === "crimson" ? "#fca5a5" : "#ffffff";
+// 2. 上下の装飾ラインと中央ダイヤ紋章
+const drawOrnamentLine = (lineY) => {
+const lineGrad = ctx.createLinearGradient(centerX - 250, 0, centerX + 250, 0);
+lineGrad.addColorStop(0.0, "rgba(255, 255, 255, 0)");
+lineGrad.addColorStop(0.25, lineMain);
+lineGrad.addColorStop(0.75, lineMain);
+lineGrad.addColorStop(1.0, "rgba(255, 255, 255, 0)");
+ctx.fillStyle = lineGrad;
+ctx.fillRect(centerX - 250, lineY, 500, 1.2);
+ctx.fillStyle = lineMain;
+ctx.beginPath();
+ctx.moveTo(centerX, lineY - 4);
+ctx.lineTo(centerX + 5, lineY + 0.6);
+ctx.lineTo(centerX, lineY + 5.2);
+ctx.lineTo(centerX - 5, lineY + 0.6);
+ctx.closePath();
+ctx.fill();
+};
+drawOrnamentLine(bandY + 18);
+drawOrnamentLine(bandY + bandH - 18);
+// 3. メイン見出し（先頭・末尾文字を大きくした Cinzel セリフ体）
+ctx.shadowColor = glowColor;
+ctx.shadowBlur = 14;
+ctx.shadowOffsetY = 0;
+const fontSize = 27;
+const firstChar = text.charAt(0);
+const middleStr = text.slice(1, -1);
+const lastChar = text.charAt(text.length - 1);
+const bigFont = "700 " + Math.round(fontSize * 1.16) + "px 'Cinzel', Georgia, 'Times New Roman', serif";
+const midFont = "700 " + fontSize + "px 'Cinzel', Georgia, 'Times New Roman', serif";
+ctx.font = bigFont;
+const wFirst = ctx.measureText(firstChar).width;
+const wLast = ctx.measureText(lastChar).width;
+ctx.font = midFont;
+const wMid = ctx.measureText(middleStr).width;
+const spacing = 2.5;
+const totalW = wFirst + wMid + wLast + spacing * 2;
+let curX = centerX - totalW / 2;
+ctx.fillStyle = titleColor;
+ctx.textAlign = "left";
+ctx.font = bigFont;
+ctx.fillText(firstChar, curX, bandY + 58);
+curX += wFirst + spacing;
+ctx.font = midFont;
+ctx.fillText(middleStr, curX, bandY + 56);
+curX += wMid + spacing;
+ctx.font = bigFont;
+ctx.fillText(lastChar, curX, bandY + 58);
+// 4. サブテキスト（明朝体）
+ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
+ctx.shadowBlur = 6;
 ctx.textAlign = "center";
-ctx.font = "bold 26px sans-serif";
-ctx.fillText(text, GAME_WIDTH / 2, 150);
-ctx.font = "bold 15px sans-serif";
-ctx.fillText(sub, GAME_WIDTH / 2, 190);
+ctx.fillStyle = theme === "crimson" ? "#fecaca" : "#fef08a";
+ctx.font = "600 14px 'Shippori Mincho', 'Yu Mincho', 'Hiragino Mincho ProN', Georgia, serif";
+ctx.fillText(sub, centerX, bandY + 88);
+ctx.restore();
 ctx.textAlign = "left";
 ctx.font = "14px monospace";
 }
@@ -1201,19 +1272,23 @@ drawEffects();
 drawHud();
 drawAdminNotice();
 if (gameState === "pause") {
-drawMessage("PAUSE", "P でつづける  /  T でタイトルへ戻る");
+drawMessage("PAUSE", "P ： 戦線へ復帰   /   T ： タイトルへ戻る", "silver");
 }
 if (gameState === "clear") {
 if (selectedStage === STAGES.length - 1) {
-ctx.fillStyle = "#ffffff";
+const holyGrad = ctx.createRadialGradient(GAME_WIDTH / 2, GAME_HEIGHT / 2, 20, GAME_WIDTH / 2, GAME_HEIGHT / 2, 360);
+holyGrad.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+holyGrad.addColorStop(0.6, "rgba(254, 240, 138, 0.78)");
+holyGrad.addColorStop(1, "rgba(218, 178, 92, 0.65)");
+ctx.fillStyle = holyGrad;
 ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-drawMessage("ALL STAGES CLEAR!", "Divine judgment failed to reach him. Enter to return");
+drawMessage("ALL STAGES CLEAR!", "神の裁きは、彼に届かなかった。  ― Enter / Click ―", "gold");
 } else {
-drawMessage("STAGE CLEAR!", "中ボスを撃破した！ Enter/クリックでマップへ");
+drawMessage("STAGE CLEAR!", "守護者を討ち果たした  ― Enter / Click で次へ ―", "gold");
 }
 }
 if (gameState === "gameover") {
-drawMessage("GAME OVER", "Enter かクリックでマップへ戻る");
+drawMessage("YOU DIED", "力尽きた…  ― Enter / Click でマップへ戻る ―", "crimson");
 }
 drawAim();
 drawScreenFadeOverlay();
