@@ -4,6 +4,7 @@ let currentBgmKey = "";
 let fadeIntervalId = null;
 let stage1MainStarted = false;
 let stage3MainStarted = false;
+let stage4MainStarted = false;
 let stage1CrossfadeTimerId = null;
 let stage1OverlapTimerId = null;
 
@@ -47,6 +48,10 @@ const stage3Audio = new Audio("stage_3_BGM.mp3");
 stage3Audio.loop = true;
 stage3Audio.volume = masterVolume;
 
+const stage4Audio = new Audio("stage_4_BGM.mp3");
+stage4Audio.loop = true;
+stage4Audio.volume = masterVolume;
+
 const finalStageAudio = new Audio("final_bgm.mp3");
 finalStageAudio.loop = true;
 finalStageAudio.volume = masterVolume;
@@ -57,6 +62,7 @@ const ALL_BGM_AUDIOS = Array.of(
   stage1Audio,
   stage2Audio,
   stage3Audio,
+  stage4Audio,
   finalStageAudio
 );
 
@@ -219,6 +225,7 @@ function stopBgm() {
   currentBgmKey = "";
   stage1MainStarted = false;
   stage3MainStarted = false;
+  stage4MainStarted = false;
 }
 
 // 共通：前座BGMから中ボスBGMへクロスフェード切り替え
@@ -290,6 +297,14 @@ function transitionStage3ToMainBgm() {
   crossfadeZenzaToTargetBgm(stage3Audio, "stage2_main");
 }
 
+function transitionStage4ToMainBgm() {
+  if (stage4MainStarted) {
+    return;
+  }
+  stage4MainStarted = true;
+  crossfadeZenzaToTargetBgm(stage4Audio, "stage3_main");
+}
+
 function fadeOutBgm(durationMs = 340) {
   if (fadeIntervalId !== null) {
     return;
@@ -325,6 +340,7 @@ function getAudioForKey(key) {
   if (key === "stage0_main") return stage1Audio;
   if (key === "stage1") return stage2Audio;
   if (key === "stage2_main") return stage3Audio;
+  if (key === "stage3_main") return stage4Audio;
   if (key === "stage4") return finalStageAudio;
   return null;
 }
@@ -333,17 +349,21 @@ function updateBgm(state, stageIdx) {
   if (state === "loading" || fadeIntervalId !== null) {
     return;
   }
+
   let nextKey = "";
   if (state === "title" || state === "save_select" || state === "option" || state === "map") {
     nextKey = "title_menu";
   } else if (state === "play" || state === "clear" || state === "pause") {
     if (stageIdx === 0) {
-      const isMidBossOut = (typeof midBossSpawned !== "undefined" && midBossSpawned) || stage1MainStarted;
-      nextKey = isMidBossOut ? "stage0_main" : "stage0_zenza";
-    } else if (stageIdx === 2) {
-      const isMidBossOut = (typeof midBossSpawned !== "undefined" && midBossSpawned) || stage3MainStarted;
-      nextKey = isMidBossOut ? "stage2_main" : "stage0_zenza";
-    } else {
+const isMidBossOut = (typeof midBossSpawned !== "undefined" && midBossSpawned) || stage1MainStarted;
+nextKey = isMidBossOut ? "stage0_main" : "stage0_zenza";
+} else if (stageIdx === 2) {
+const isMidBossOut = (typeof midBossSpawned !== "undefined" && midBossSpawned) || stage3MainStarted;
+nextKey = isMidBossOut ? "stage2_main" : "stage0_zenza";
+} else if (stageIdx === 3) {
+const isMidBossOut = (typeof midBossSpawned !== "undefined" && midBossSpawned) || stage4MainStarted;
+nextKey = isMidBossOut ? "stage3_main" : "stage0_zenza";
+} else {
 nextKey = "stage" + stageIdx;
 }
 } else {

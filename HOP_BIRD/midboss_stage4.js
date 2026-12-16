@@ -1,4 +1,4 @@
-// ステージ4中ボス：紫雷の魔導騎士（HP50%以下覚醒・進化形態＆極太雷エネルギー5連続落下版）
+// ステージ4中ボス：紫雷の魔導騎士（細身スタイリッシュ体型＆撃破時膝つき粒子消滅＆専用BGM連動版）
 
 let stage4MidBoss = null;
 let s4LightningPillars = Array.of();
@@ -6,6 +6,7 @@ let s4MegaBeams = Array.of();
 let s4ArcaneSlashes = Array.of();
 let s4Afterimages = Array.of();
 let s4AwakenOrbs = Array.of();
+let s4DissolveParticles = Array.of();
 
 function resetStage4MidBoss() {
   stage4MidBoss = null;
@@ -14,6 +15,7 @@ function resetStage4MidBoss() {
   s4ArcaneSlashes = Array.of();
   s4Afterimages = Array.of();
   s4AwakenOrbs = Array.of();
+  s4DissolveParticles = Array.of();
 }
 
 function isStage4MidBossActive() {
@@ -26,11 +28,16 @@ function isStage4MidBossCleared() {
 
 function spawnStage4MidBoss() {
   midBossSpawned = true;
+  if (typeof transitionStage4ToMainBgm === "function") {
+    transitionStage4ToMainBgm();
+  }
+
   s4LightningPillars = Array.of();
   s4MegaBeams = Array.of();
   s4ArcaneSlashes = Array.of();
   s4Afterimages = Array.of();
   s4AwakenOrbs = Array.of();
+  s4DissolveParticles = Array.of();
 
   if (typeof bars !== "undefined") {
     bars = Array.of();
@@ -38,8 +45,9 @@ function spawnStage4MidBoss() {
 
   triggerShake(0.35, 9);
 
-  const w = 36;
-  const h = 46;
+  // 細身で長身なプロポーションに合わせたサイズ
+  const w = 32;
+  const h = 54;
   stage4MidBoss = {
     name: "紫雷の魔導騎士 ARCANE KNIGHT",
     x: GAME_WIDTH - 130,
@@ -62,7 +70,6 @@ function spawnStage4MidBoss() {
     megaInterval: 0,
     dashHitDone: false,
     dyingTimer: 0,
-    exploded: false,
     alive: true
   };
 }
@@ -72,10 +79,10 @@ function initAwakenOrbs() {
   for (let i = 0; i < 26; i++) {
     s4AwakenOrbs.push({
       angle: (Math.PI * 2 * i) / 26,
-      dist: 24 + (i % 4) * 11,
+      dist: 22 + (i % 4) * 10,
       speed: (i % 2 === 0 ? 1 : -1) * (2.6 + (i % 3) * 0.9),
-      yOffset: ((i % 5) - 2) * 9,
-      size: 2.0 + (i % 3) * 1.1,
+      yOffset: ((i % 5) - 2) * 10,
+      size: 1.8 + (i % 3) * 1.0,
       color: i % 3 === 0 ? "#f0abfc" : (i % 3 === 1 ? "#38bdf8" : "#fef08a")
     });
   }
@@ -97,14 +104,16 @@ function damageStage4MidBoss(amount = 1, hitPosX = null) {
   if (stage4MidBoss.hp <= 0) {
     stage4MidBoss.state = "dying";
     stage4MidBoss.dyingTimer = 0;
-    stage4MidBoss.exploded = false;
+    stage4MidBoss.vx = 0;
+    stage4MidBoss.y = floor.y - stage4MidBoss.h;
     s4LightningPillars = Array.of();
     s4MegaBeams = Array.of();
     s4ArcaneSlashes = Array.of();
     s4AwakenOrbs = Array.of();
+    s4DissolveParticles = Array.of();
     combo += 1;
     spawnHitEffect(cx, cy, "#e879f9");
-    triggerShake(0.5, 12);
+    triggerShake(0.45, 11);
     return;
   }
 
@@ -142,14 +151,23 @@ function updateStage4MidBoss(dt) {
     b.hitTimer = Math.max(0, b.hitTimer - safeDt);
   }
 
+  // 消滅粒子の更新（ゆらめきながら天へ昇って消える）
+  for (const pt of s4DissolveParticles) {
+    pt.x += (pt.vx + Math.sin(b.animTime * 9 + pt.phase) * 14) * safeDt;
+    pt.y += pt.vy * safeDt;
+    pt.vy -= 28 * safeDt;
+    pt.life -= safeDt;
+  }
+  s4DissolveParticles = s4DissolveParticles.filter((pt) => pt.life > 0);
+
   // 覚醒中の周回パーティクル更新＆大量スパーク放出
   if (b.awakened && b.state !== "dying") {
     for (const orb of s4AwakenOrbs) {
       orb.angle += orb.speed * safeDt;
     }
     if (Math.random() < 0.85) {
-      const rx = b.x + b.w / 2 + (Math.random() - 0.5) * 68;
-      const ry = b.y + b.h / 2 + (Math.random() - 0.5) * 64;
+      const rx = b.x + b.w / 2 + (Math.random() - 0.5) * 62;
+      const ry = b.y + b.h / 2 + (Math.random() - 0.5) * 68;
       spawnSparks(rx, ry, 2, Math.random() < 0.5 ? "#e879f9" : "#38bdf8");
     }
   }
@@ -220,30 +238,46 @@ function updateStage4MidBoss(dt) {
   }
   s4ArcaneSlashes = s4ArcaneSlashes.filter((sl) => sl.alive);
 
-  // 1. 撃破演出
+  // ==========================================
+  // 1. 撃破演出（片膝をついて倒れ、光の粒子になって消滅）
+  // ==========================================
   if (b.state === "dying") {
     b.dyingTimer += safeDt;
+    b.y = floor.y - b.h;
+    const t = b.dyingTimer;
     const cx = b.x + b.w / 2;
-    const cy = b.y + b.h / 2;
 
-    if (b.dyingTimer < 1.3) {
-      if (Math.random() < 0.8) {
-        spawnSparks(
-          b.x + Math.random() * b.w,
-          b.y + Math.random() * b.h,
-          6,
-          Math.random() < 0.5 ? "#c084fc" : "#38bdf8"
-        );
-      }
-    } else if (!b.exploded) {
-      b.exploded = true;
-      triggerShake(0.65, 16);
-      spawnSparks(cx, cy, 65, "#e879f9");
-      spawnSparks(cx, cy, 50, "#38bdf8");
-      spawnSparks(cx, cy, 40, "#ffffff");
+    // 膝をつく瞬間の衝撃（0.35秒付近）
+    if (t >= 0.35 && t - safeDt < 0.35) {
+      triggerShake(0.24, 7);
+      spawnSparks(cx, floor.y - 3, 14, "#c084fc");
     }
 
-    if (b.dyingTimer >= 1.9) {
+    // 0.75秒以降：足元から頭上へ粒子化しながら上昇消滅
+    if (t >= 0.75 && t <= 2.35) {
+      const dissolveProg = Math.min(1, (t - 0.75) / 1.45);
+      const lineY = floor.y - dissolveProg * (b.h + 12);
+      const spawnCount = 6;
+      for (let i = 0; i < spawnCount; i++) {
+        const px = cx + (Math.random() - 0.5) * 34 * (1 - dissolveProg * 0.35);
+        const py = lineY + (Math.random() - 0.5) * 14;
+        const r = Math.random();
+        const col = r < 0.45 ? "#e879f9" : (r < 0.8 ? "#38bdf8" : "#ffffff");
+        s4DissolveParticles.push({
+          x: px,
+          y: py,
+          vx: (Math.random() - 0.5) * 24,
+          vy: -(28 + Math.random() * 58),
+          size: 1.5 + Math.random() * 2.4,
+          phase: Math.random() * Math.PI * 2,
+          life: 0.55 + Math.random() * 0.55,
+          maxLife: 1.1,
+          color: col
+        });
+      }
+    }
+
+    if (t >= 2.75 && s4DissolveParticles.length === 0) {
       b.alive = false;
       score += 10;
     }
@@ -267,7 +301,6 @@ function updateStage4MidBoss(dt) {
       triggerShake(0.55, 16);
       spawnSparks(bcx, bcy, 60, "#ffffff");
       spawnSparks(bcx, bcy, 45, "#e879f9");
-      // 覚醒直後にそのまま「溜め解放→極太雷5連続落下」へ繋げる
       b.state = "mega_gather";
       b.stateTimer = 0.85;
     }
@@ -294,7 +327,6 @@ function updateStage4MidBoss(dt) {
       b.attackIndex += 1;
 
       if (b.awakened && pattern === 0) {
-        // 覚醒専用大技：ぐぐっと溜めてエネルギー開放→極太雷5連続落下
         b.state = "mega_gather";
         b.stateTimer = 0.85;
         triggerShake(0.2, 6);
@@ -315,47 +347,41 @@ function updateStage4MidBoss(dt) {
     }
     return;
   }
-
-  // 覚醒大技フェーズ1：ぐぐっと力を溜め込む
-  if (b.state === "mega_gather") {
-    b.facing = pcx < bcx ? -1 : 1;
-    b.stateTimer -= safeDt;
-    // 周囲からエネルギーが中心へ吸い込まれる火花
-    if (Math.random() < 0.95) {
-      const ang = Math.random() * Math.PI * 2;
-      const dist = 45 + Math.random() * 40;
-      spawnSparks(bcx + Math.cos(ang) * dist, bcy + Math.sin(ang) * dist, 3, "#e879f9");
-      spawnSparks(bcx + Math.cos(ang) * dist, bcy + Math.sin(ang) * dist, 2, "#38bdf8");
-    }
-    if (b.stateTimer <= 0) {
-      // エネルギー解放！
-      b.state = "mega_release";
-      b.stateTimer = 1.95;
-      b.megaCount = 0;
-      b.megaInterval = 0;
-      triggerShake(0.45, 16);
-      spawnSparks(bcx, bcy, 55, "#ffffff");
-      spawnSparks(bcx, bcy, 45, "#f0abfc");
-      spawnSparks(bcx, bcy, 35, "#38bdf8");
-    }
-    return;
-  }
-
-  // 覚醒大技フェーズ2：プレイヤーに向けて極太の雷エネルギー塊を5回連続で落とす
-  if (b.state === "mega_release") {
-    b.facing = pcx < bcx ? -1 : 1;
-    b.stateTimer -= safeDt;
-
-    if (b.megaCount < 5) {
-      b.megaInterval -= safeDt;
-      if (b.megaInterval <= 0) {
-        spawnStage4MegaThunder(b.megaCount);
-        b.megaCount += 1;
-        b.megaInterval = 0.34;
-      }
-    }
-
-    if (b.stateTimer <= 0 && b.megaCount >= 5 && s4MegaBeams.length === 0) {
+// 覚醒大技フェーズ1：ぐぐっと力を溜め込む
+if (b.state === "mega_gather") {
+b.facing = pcx < bcx ? -1 : 1;
+b.stateTimer -= safeDt;
+if (Math.random() < 0.95) {
+const ang = Math.random() * Math.PI * 2;
+const dist = 45 + Math.random() * 40;
+spawnSparks(bcx + Math.cos(ang) * dist, bcy + Math.sin(ang) * dist, 3, "#e879f9");
+spawnSparks(bcx + Math.cos(ang) * dist, bcy + Math.sin(ang) * dist, 2, "#38bdf8");
+}
+if (b.stateTimer <= 0) {
+b.state = "mega_release";
+b.stateTimer = 1.95;
+b.megaCount = 0;
+b.megaInterval = 0;
+triggerShake(0.45, 16);
+spawnSparks(bcx, bcy, 55, "#ffffff");
+spawnSparks(bcx, bcy, 45, "#f0abfc");
+spawnSparks(bcx, bcy, 35, "#38bdf8");
+}
+return;
+}
+// 覚醒大技フェーズ2：プレイヤーに向けて極太の雷エネルギー塊を5回連続で落とす
+if (b.state === "mega_release") {
+b.facing = pcx < bcx ? -1 : 1;
+b.stateTimer -= safeDt;
+if (b.megaCount < 5) {
+b.megaInterval -= safeDt;
+if (b.megaInterval <= 0) {
+spawnStage4MegaThunder(b.megaCount);
+b.megaCount += 1;
+b.megaInterval = 0.34;
+}
+}
+if (b.stateTimer <= 0 && b.megaCount >= 5 && s4MegaBeams.length === 0) {
 b.state = "idle";
 b.stateTimer = 0.9;
 }
@@ -475,7 +501,7 @@ alive: true
 function fireStage4ArcaneSlash(shotIdx) {
 const b = stage4MidBoss;
 const sx = b.x + b.w / 2 + b.facing * 20;
-const sy = b.y + b.h * 0.48;
+const sy = b.y + b.h * 0.44;
 const pcx = player.x + player.w / 2;
 const pcy = player.y + player.h / 2;
 const baseAng = Math.atan2(pcy - sy, pcx - sx);
@@ -518,7 +544,6 @@ player.hitTimer = HIT_TIME;
 combo = 0;
 }
 }
-// 通常落雷ピラーとの当たり判定
 for (const lp of s4LightningPillars) {
 if (lp.phase !== "strike") continue;
 const strikeBox = { x: lp.x + 3, y: 0, w: lp.w - 6, h: floor.y };
@@ -530,7 +555,6 @@ spawnHitEffect(player.x + player.w / 2, player.y + player.h / 2, "#e879f9");
 break;
 }
 }
-// 覚醒大技：極太雷エネルギー塊との当たり判定
 for (const mb of s4MegaBeams) {
 if (mb.phase !== "drop") continue;
 const beamBox = { x: mb.x + 8, y: 0, w: mb.w - 16, h: mb.headY };
@@ -542,7 +566,6 @@ spawnHitEffect(player.x + player.w / 2, player.y + player.h / 2, "#fef08a");
 break;
 }
 }
-// 次元紫電斬撃波との当たり判定
 for (const sl of s4ArcaneSlashes) {
 if (!sl.alive) continue;
 const slBox = { x: sl.x - 11, y: sl.y - 11, w: 22, h: 22 };
@@ -557,7 +580,7 @@ spawnHitEffect(player.x + player.w / 2, player.y + player.h / 2, "#c084fc");
 s4ArcaneSlashes = s4ArcaneSlashes.filter((sl) => sl.alive);
 }
 // ==========================================
-// 描画処理（覚醒進化形態・大量浮遊エフェクト・極太雷エネルギー5連撃）
+// 描画処理（細身スタイリッシュ体型・撃破時膝つき粒子消滅）
 // ==========================================
 function drawStage4MidBoss() {
 if (!stage4MidBoss || !stage4MidBoss.alive) {
@@ -568,13 +591,13 @@ const isDying = b.state === "dying";
 const isHit = b.hitTimer > 0;
 const isAwakened = b.awakened;
 const safeFacing = (b.facing === 1 || b.facing === -1) ? b.facing : -1;
-// 1. 残像描画
+// 1. 残像描画（スリムシルエット）
 for (const af of s4Afterimages) {
-const alpha = Math.max(0, (af.life / af.maxLife) * 0.5);
+const alpha = Math.max(0, (af.life / af.maxLife) * 0.48);
 ctx.save();
 ctx.globalAlpha = alpha;
 ctx.fillStyle = isAwakened ? "#f0abfc" : "#c084fc";
-ctx.fillRect(af.x + 5, af.y + 3, b.w - 10, b.h - 3);
+ctx.fillRect(af.x + 7, af.y + 2, b.w - 14, b.h - 2);
 ctx.restore();
 }
 // 2. 通常落雷ピラーの描画
@@ -631,7 +654,6 @@ const blink = Math.floor(mb.timer * 32) % 2 === 0;
 ctx.save();
 ctx.fillStyle = blink ? "rgba(240, 171, 252, 0.32)" : "rgba(56, 189, 248, 0.22)";
 ctx.fillRect(mb.x, 0, mb.w, floor.y);
-// 天空の雷雲渦巻きポータル
 const portalGrad = ctx.createRadialGradient(mcx, 12, 4, mcx, 12, mb.w * 0.85);
 portalGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
 portalGrad.addColorStop(0.5, "rgba(217, 70, 239, 0.75)");
@@ -640,7 +662,6 @@ ctx.fillStyle = portalGrad;
 ctx.beginPath();
 ctx.ellipse(mcx, 12, mb.w * 0.85, 14, 0, 0, Math.PI * 2);
 ctx.fill();
-// 床の二重魔法陣ロックオン
 ctx.strokeStyle = "#fef08a";
 ctx.lineWidth = 2.5;
 ctx.beginPath();
@@ -650,7 +671,6 @@ ctx.restore();
 } else {
 const ratio = Math.max(0, mb.timer / 0.42);
 ctx.save();
-// 外周の巨大紫電プラズマ柱
 const megaGrad = ctx.createLinearGradient(mb.x - 16, 0, mb.x + mb.w + 16, 0);
 megaGrad.addColorStop(0.0, "rgba(147, 51, 234, 0)");
 megaGrad.addColorStop(0.2, "rgba(217, 70, 239, " + (0.85 * ratio) + ")");
@@ -661,7 +681,6 @@ megaGrad.addColorStop(0.8, "rgba(217, 70, 239, " + (0.85 * ratio) + ")");
 megaGrad.addColorStop(1.0, "rgba(147, 51, 234, 0)");
 ctx.fillStyle = megaGrad;
 ctx.fillRect(mb.x - 16, 0, mb.w + 32, mb.headY);
-// 降り注ぐエネルギーの塊（先端の巨大プラズマ球）
 const orbGrad = ctx.createRadialGradient(mcx, mb.headY - 16, 4, mcx, mb.headY - 16, mb.w * 0.72);
 orbGrad.addColorStop(0.0, "rgba(255, 255, 255, " + ratio + ")");
 orbGrad.addColorStop(0.45, "rgba(240, 171, 252, " + (0.9 * ratio) + ")");
@@ -671,7 +690,6 @@ ctx.fillStyle = orbGrad;
 ctx.beginPath();
 ctx.arc(mcx, mb.headY - 16, mb.w * 0.72, 0, Math.PI * 2);
 ctx.fill();
-// 複数の走る稲妻アーク
 for (let bIdx = -1; bIdx <= 1; bIdx++) {
 ctx.strokeStyle = bIdx === 0 ? "#ffffff" : "#fef08a";
 ctx.lineWidth = bIdx === 0 ? 3.5 : 2.0;
@@ -684,7 +702,6 @@ ctx.lineTo(mcx + bIdx * 12 + zig, zy);
 ctx.lineTo(mcx + bIdx * 8, mb.headY);
 ctx.stroke();
 }
-// 地面着弾時の横広がり衝撃波リング
 if (mb.headY >= floor.y - 10) {
 const shockW = (1 - ratio) * 90 + mb.w * 0.7;
 ctx.strokeStyle = "rgba(254, 240, 138, " + ratio + ")";
@@ -696,16 +713,26 @@ ctx.stroke();
 ctx.restore();
 }
 }
-// 3. 紫雷の魔導騎士・本体描画（通常形態 ＆ 覚醒進化形態）
-if (!isDying || b.dyingTimer < 1.35) {
+// 3. 紫雷の魔導騎士・本体描画（細身スタイリッシュ体型 ＆ 撃破時膝つき粒子消滅）
+const kneelProg = isDying ? Math.min(1, b.dyingTimer / 0.45) : 0;
+const dissolveProg = isDying ? Math.max(0, Math.min(1, (b.dyingTimer - 0.75) / 1.45)) : 0;
+if (!isDying || dissolveProg < 1) {
 ctx.save();
-ctx.globalAlpha = 1.0;
+// 撃破時の粒子分解クリップ＆フェードアウト
+if (isDying && dissolveProg > 0) {
+ctx.globalAlpha = Math.max(0, 1 - dissolveProg * 0.92);
+const clipBottomY = floor.y - dissolveProg * (b.h + 24);
+ctx.beginPath();
+ctx.rect(b.x - 90, b.y - 90, b.w + 180, Math.max(0, clipBottomY - (b.y - 90)));
+ctx.clip();
+}
 const isGathering = b.state === "mega_gather" || b.state === "awaken_charge";
-const shakeX = (isDying || isGathering) ? Math.sin(b.animTime * 80) * (isDying ? 4 : 2.5) : 0;
-const shakeY = isDying ? Math.cos(b.dyingTimer * 60) * 2 : 0;
+const shakeX = isGathering ? Math.sin(b.animTime * 80) * 2.2 : (isDying && kneelProg < 1 ? Math.sin(b.dyingTimer * 60) * 1.8 * (1 - kneelProg) : 0);
 const cx = b.x + b.w / 2 + shakeX;
-const cy = b.y + b.h / 2 + shakeY;
-// 覚醒中：周囲を大量に漂う紫電＆蒼雷オーブ（背面側）
+// 膝をつくにつれて重心が地面方向へ沈み込む
+const kneelDropY = kneelProg * 14;
+const cy = b.y + b.h / 2 + kneelDropY;
+// 覚醒中：周囲を漂う紫電＆蒼雷オーブ（背面側）
 if (isAwakened && !isDying) {
 for (const orb of s4AwakenOrbs) {
 if (Math.sin(orb.angle) >= 0) continue;
@@ -718,8 +745,8 @@ ctx.fill();
 }
 }
 // 溜め・詠唱・解放中の足元魔法陣
-if (b.state === "dash_prep" || b.state === "lightning_cast" || isGathering || b.state === "mega_release") {
-const baseR = (isGathering || b.state === "mega_release") ? 42 : 26;
+if (!isDying && (b.state === "dash_prep" || b.state === "lightning_cast" || isGathering || b.state === "mega_release")) {
+const baseR = (isGathering || b.state === "mega_release") ? 40 : 24;
 const ringR = baseR + Math.sin(b.animTime * 28) * 5;
 ctx.strokeStyle = (isGathering || b.state === "mega_release") ? "#fef08a" : "rgba(232, 121, 249, 0.9)";
 ctx.lineWidth = (isGathering || b.state === "mega_release") ? 3 : 2;
@@ -728,7 +755,7 @@ ctx.ellipse(cx, floor.y - 2, ringR, 6, 0, 0, Math.PI * 2);
 ctx.stroke();
 }
 // エネルギー解放瞬間の衝撃リング
-if (b.state === "mega_release" && b.stateTimer > 1.55) {
+if (!isDying && b.state === "mega_release" && b.stateTimer > 1.55) {
 const blastRatio = (1.95 - b.stateTimer) / 0.4;
 const blastR = 20 + blastRatio * 130;
 ctx.strokeStyle = "rgba(255, 255, 255, " + (1 - blastRatio) + ")";
@@ -738,22 +765,24 @@ ctx.arc(cx, cy, blastR, 0, Math.PI * 2);
 ctx.stroke();
 }
 ctx.translate(cx, cy);
-const scaleMult = isAwakened ? 1.24 : 1.15;
-ctx.scale(safeFacing * scaleMult, scaleMult);
+// 横幅をスリムに抑え、縦長でスタイリッシュな比率にスケーリング
+const scaleX = isAwakened ? 1.06 : 0.98;
+const scaleY = isAwakened ? 1.26 : 1.18;
+ctx.scale(safeFacing * scaleX, scaleY);
 // 覚醒時は背後に回転する魔導後光輪を展開
 if (isAwakened && !isDying) {
 ctx.save();
 ctx.rotate(b.animTime * 1.8);
 ctx.strokeStyle = "rgba(240, 171, 252, 0.75)";
-ctx.lineWidth = 1.4;
+ctx.lineWidth = 1.3;
 ctx.beginPath();
-ctx.arc(-2, -4, 26, 0, Math.PI * 2);
+ctx.arc(-2, -6, 25, 0, Math.PI * 2);
 ctx.stroke();
 for (let r = 0; r < 8; r++) {
 const ra = (Math.PI * 2 * r) / 8;
 ctx.beginPath();
-ctx.moveTo(-2 + Math.cos(ra) * 22, -4 + Math.sin(ra) * 22);
-ctx.lineTo(-2 + Math.cos(ra) * 30, -4 + Math.sin(ra) * 30);
+ctx.moveTo(-2 + Math.cos(ra) * 21, -6 + Math.sin(ra) * 21);
+ctx.lineTo(-2 + Math.cos(ra) * 29, -6 + Math.sin(ra) * 29);
 ctx.stroke();
 }
 ctx.restore();
@@ -763,236 +792,306 @@ const armorMid = isHit ? "#f3e8ff" : (isAwakened ? "#6b21a8" : "#475569");
 const armorRim = isHit ? "#fef08a" : (isAwakened ? "#f0abfc" : "#e2e8f0");
 const capeDark = isHit ? "#e9d5ff" : (isAwakened ? "#701a75" : "#581c87");
 const capeLight = isHit ? "#ffffff" : (isAwakened ? "#d946ef" : "#9333ea");
-const eyeGlow = isHit ? "#ffffff" : (isAwakened ? "#fef08a" : "#f0abfc");
-const crouch = isGathering ? 4 : 0;
-const bob = (b.state === "dash_slash" ? 2 : Math.sin(b.animTime * 6) * 1.4) + crouch;
-const capeWave = Math.sin(b.animTime * (isAwakened ? 14 : 9)) * (isAwakened ? 6 : 4);
-// 背後オーラ（覚醒時はさらに巨大・強烈）
-const auraRadius = isAwakened ? 46 : 34;
-const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, auraRadius);
+const eyeGlow = isHit ? "#ffffff" : (isDying ? "#94a3b8" : (isAwakened ? "#fef08a" : "#f0abfc"));
+const crouch = isGathering ? 3.5 : 0;
+const bob = isDying
+? 0
+: ((b.state === "dash_slash" ? 1.5 : Math.sin(b.animTime * 6) * 1.2) + crouch);
+const capeWave = isDying
+? Math.sin(b.animTime * 3.5) * 1.8
+: Math.sin(b.animTime * (isAwakened ? 14 : 9)) * (isAwakened ? 5.5 : 3.8);
+// 背後オーラ（撃破時は消える）
+if (!isDying) {
+const auraRadius = isAwakened ? 44 : 32;
+const aura = ctx.createRadialGradient(0, -2, 4, 0, -2, auraRadius);
 aura.addColorStop(0, isAwakened ? "rgba(232, 121, 249, 0.72)" : "rgba(192, 132, 252, 0.45)");
 aura.addColorStop(0.6, isAwakened ? "rgba(56, 189, 248, 0.35)" : "rgba(56, 189, 248, 0.1)");
 aura.addColorStop(1, "rgba(56, 189, 248, 0)");
 ctx.fillStyle = aura;
 ctx.beginPath();
-ctx.arc(0, 0, auraRadius, 0, Math.PI * 2);
+ctx.arc(0, -2, auraRadius, 0, Math.PI * 2);
 ctx.fill();
-// 紫の大マント（覚醒時はさらに長く激しくなびく）
-const capeTailX = isAwakened ? -36 : -28;
+}
+// 細長く優雅になびく紫のマント（膝つき時は裾が床に垂れる）
+const capeTailX = isDying ? -24 : (isAwakened ? -34 : -26);
+const capeTipY = isDying ? 12 : (21 + capeWave);
 ctx.fillStyle = capeDark;
 ctx.strokeStyle = isAwakened ? "#f0abfc" : "#c084fc";
-ctx.lineWidth = 1.3;
+ctx.lineWidth = 1.2;
 ctx.beginPath();
-ctx.moveTo(-2, -13 + bob);
-ctx.quadraticCurveTo(-20, -16 + capeWave * 0.5, capeTailX, -5 + capeWave);
-ctx.quadraticCurveTo(capeTailX + 4, 11 + capeWave * 0.8, capeTailX + 2, 21 + capeWave);
-ctx.lineTo(-10, 18 + bob);
-ctx.lineTo(-4, -4 + bob);
+ctx.moveTo(-2, -15 + bob);
+ctx.quadraticCurveTo(-18, -16 + capeWave * 0.5, capeTailX, (isDying ? 2 : -5) + capeWave);
+ctx.quadraticCurveTo(capeTailX + 3, 10 + capeWave * 0.6, capeTailX + 2, capeTipY);
+ctx.lineTo(-8, (isDying ? 12 : 18) + bob);
+ctx.lineTo(-3, -5 + bob);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
 ctx.fillStyle = capeLight;
 ctx.beginPath();
-ctx.moveTo(-3, -12 + bob);
-ctx.quadraticCurveTo(-16, -13 + capeWave * 0.4, capeTailX + 4, -5 + capeWave * 0.8);
-ctx.quadraticCurveTo(-14, -3 + capeWave * 0.5, -4, -6 + bob);
+ctx.moveTo(-3, -14 + bob);
+ctx.quadraticCurveTo(-14, -14 + capeWave * 0.4, capeTailX + 4, (isDying ? 1 : -5) + capeWave * 0.8);
+ctx.quadraticCurveTo(-12, -3 + capeWave * 0.5, -4, -7 + bob);
 ctx.closePath();
 ctx.fill();
-// 覚醒進化：背面側の魔導副腕（2本の浮遊魔導腕）
+// 覚醒進化：背面側の細身の魔導副腕（撃破時は力なく垂れる）
 if (isAwakened) {
-const subWave = Math.sin(b.animTime * 8) * 3;
+const subWave = isDying ? 5 : Math.sin(b.animTime * 8) * 3;
 ctx.fillStyle = armorDark;
 ctx.strokeStyle = "#38bdf8";
-ctx.lineWidth = 1.2;
-// 副腕1（上段）
+ctx.lineWidth = 1.1;
 ctx.beginPath();
-ctx.moveTo(-4, -8 + bob);
-ctx.lineTo(-16, -16 + bob + subWave);
-ctx.lineTo(-22, -10 + bob + subWave);
-ctx.lineTo(-12, -4 + bob);
+ctx.moveTo(-3, -10 + bob);
+ctx.lineTo(-14, -16 + bob + subWave);
+ctx.lineTo(-20, -10 + bob + subWave);
+ctx.lineTo(-10, -5 + bob);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
-// 副腕2（下段）
 ctx.beginPath();
-ctx.moveTo(-4, 0 + bob);
-ctx.lineTo(-18, -2 + bob - subWave);
-ctx.lineTo(-23, 6 + bob - subWave);
-ctx.lineTo(-11, 5 + bob);
+ctx.moveTo(-3, -2 + bob);
+ctx.lineTo(-16, -2 + bob - subWave * 0.4);
+ctx.lineTo(-21, 5 + bob - subWave * 0.4);
+ctx.lineTo(-9, 3 + bob);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
 }
-// 奥側の脚
+// ------------------------------------------
+// 脚部描画（通常時はスラリと長い美脚、撃破時は片膝をついてしゃがみ込む）
+// ------------------------------------------
+if (isDying) {
+// 奥側の脚：後ろに引いて膝を床につくポーズ
 ctx.fillStyle = armorDark;
 ctx.strokeStyle = armorRim;
 ctx.lineWidth = 1.0;
-ctx.fillRect(-5, 6 + bob * 0.4, 5, 16 - crouch * 0.4);
-ctx.strokeRect(-5, 6 + bob * 0.4, 5, 16 - crouch * 0.4);
-// 胴体・胸甲
+ctx.beginPath();
+ctx.moveTo(-4, 4);
+ctx.lineTo(-10, 12);
+ctx.lineTo(-18, 12);
+ctx.lineTo(-18, 9);
+ctx.lineTo(-11, 9);
+ctx.lineTo(-6, 3);
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+// 手前側の脚：前に立て膝をつくポーズ
 ctx.fillStyle = armorDark;
 ctx.strokeStyle = armorRim;
-ctx.lineWidth = 1.3;
 ctx.beginPath();
-ctx.moveTo(-7, -11 + bob);
-ctx.lineTo(8, -11 + bob);
-ctx.lineTo(10, -2 + bob);
-ctx.lineTo(5, 7 + bob);
-ctx.lineTo(-6, 7 + bob);
+ctx.moveTo(1, 4);
+ctx.lineTo(10, 5);
+ctx.lineTo(10, 12);
+ctx.lineTo(5, 12);
+ctx.lineTo(5, 8);
+ctx.lineTo(-1, 7);
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+} else {
+// 奥側の脚（細長くスラリとした脚線）
+ctx.fillStyle = armorDark;
+ctx.strokeStyle = armorRim;
+ctx.lineWidth = 1.0;
+ctx.fillRect(-4.5, 5 + bob * 0.35, 4.2, 18 - crouch * 0.4);
+ctx.strokeRect(-4.5, 5 + bob * 0.35, 4.2, 18 - crouch * 0.4);
+}
+// ------------------------------------------
+// 上半身グループ（撃破時は頭を垂れて前傾する）
+// ------------------------------------------
+ctx.save();
+if (isDying) {
+ctx.translate(0, 4);
+ctx.rotate(kneelProg * 0.34);
+ctx.translate(0, -4);
+}
+// 細身で逆三角形の引き締まった胴体・胸甲
+ctx.fillStyle = armorDark;
+ctx.strokeStyle = armorRim;
+ctx.lineWidth = 1.2;
+ctx.beginPath();
+ctx.moveTo(-5.5, -13 + bob);
+ctx.lineTo(6.5, -13 + bob);
+ctx.lineTo(7.5, -4 + bob);
+ctx.lineTo(3.8, 5 + bob);
+ctx.lineTo(-4.2, 5 + bob);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
 ctx.fillStyle = armorMid;
 ctx.beginPath();
-ctx.moveTo(0, -10 + bob);
-ctx.lineTo(7, -10 + bob);
-ctx.lineTo(8, -2 + bob);
-ctx.lineTo(2, 4 + bob);
+ctx.moveTo(0, -12 + bob);
+ctx.lineTo(5.8, -12 + bob);
+ctx.lineTo(6.5, -4 + bob);
+ctx.lineTo(1.5, 3 + bob);
 ctx.closePath();
 ctx.fill();
 // 覚醒時は胸中央に蒼く輝く魔導コア出現
-if (isAwakened) {
+if (isAwakened && !isDying) {
 ctx.fillStyle = "#38bdf8";
 ctx.beginPath();
-ctx.arc(5, -3 + bob, 2.8, 0, Math.PI * 2);
+ctx.arc(4.2, -5 + bob, 2.3, 0, Math.PI * 2);
 ctx.fill();
 }
-// 紫マフラー＆星型ブローチ
+// 細身の紫マフラー＆星型ブローチ
 ctx.fillStyle = capeLight;
 ctx.beginPath();
-ctx.ellipse(1, -11 + bob, 9, 4.5, -0.1, 0, Math.PI * 2);
+ctx.ellipse(0.5, -13 + bob, 7.5, 3.8, -0.1, 0, Math.PI * 2);
 ctx.fill();
 ctx.strokeStyle = "#e9d5ff";
 ctx.stroke();
 ctx.fillStyle = "#ffffff";
 ctx.beginPath();
-ctx.moveTo(6, -13 + bob);
-ctx.lineTo(7.5, -10 + bob);
-ctx.lineTo(10, -10 + bob);
-ctx.lineTo(7.5, -8.5 + bob);
-ctx.lineTo(6, -6 + bob);
-ctx.lineTo(4.5, -8.5 + bob);
-ctx.lineTo(2, -10 + bob);
-ctx.lineTo(4.5, -10 + bob);
+ctx.moveTo(5, -14.8 + bob);
+ctx.lineTo(6.2, -12.3 + bob);
+ctx.lineTo(8.5, -12.3 + bob);
+ctx.lineTo(6.2, -11.0 + bob);
+ctx.lineTo(5, -8.8 + bob);
+ctx.lineTo(3.8, -11.0 + bob);
+ctx.lineTo(1.5, -12.3 + bob);
+ctx.lineTo(3.8, -12.3 + bob);
 ctx.closePath();
 ctx.fill();
-// 腰の鋭角タセット
+// スリムな腰の鋭角タセット（腰当て）
 ctx.fillStyle = armorDark;
 ctx.strokeStyle = armorRim;
 ctx.beginPath();
-ctx.moveTo(-4, 4 + bob);
-ctx.lineTo(7, 4 + bob);
-ctx.lineTo(11, 13 + bob);
-ctx.lineTo(2, 11 + bob);
-ctx.lineTo(-8, 14 + bob);
+ctx.moveTo(-3.5, 3 + bob);
+ctx.lineTo(5.5, 3 + bob);
+ctx.lineTo(8.5, 11 + bob);
+ctx.lineTo(1.5, 9.5 + bob);
+ctx.lineTo(-6.5, 12 + bob);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
-// 頭部・王冠状の3本角兜（覚醒時は角がさらに長く鋭く進化）
-const hornBoost = isAwakened ? 6 : 0;
+// 小顔で端正な王冠状3本角兜（撃破時は少しうなだれる）
+ctx.save();
+ctx.translate(0, -14 + bob);
+if (isDying) {
+ctx.rotate(kneelProg * 0.24);
+}
+const hornBoost = isAwakened ? 5.5 : 0;
 ctx.fillStyle = armorDark;
 ctx.strokeStyle = armorRim;
 ctx.beginPath();
-ctx.moveTo(-6, -13 + bob);
-ctx.lineTo(-6, -21 + bob);
-ctx.lineTo(2, -23 + bob);
-ctx.lineTo(9, -18 + bob);
-ctx.lineTo(7, -12 + bob);
+ctx.moveTo(-5, 0);
+ctx.lineTo(-5, -7.5);
+ctx.lineTo(1.5, -9.5);
+ctx.lineTo(7.5, -5);
+ctx.lineTo(5.5, 1);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
 ctx.fillStyle = armorMid;
 ctx.beginPath();
-ctx.moveTo(-1, -22 + bob);
-ctx.lineTo(1, -33 - hornBoost + bob);
-ctx.lineTo(3, -21 + bob);
-ctx.moveTo(4, -20 + bob);
-ctx.lineTo(8 + hornBoost * 0.5, -28 - hornBoost * 0.7 + bob);
-ctx.lineTo(7, -18 + bob);
-ctx.moveTo(-5, -20 + bob);
-ctx.lineTo(-8 - hornBoost * 0.5, -27 - hornBoost * 0.7 + bob);
-ctx.lineTo(-3, -20 + bob);
+ctx.moveTo(-1, -8.5);
+ctx.lineTo(0.8, -19 - hornBoost);
+ctx.lineTo(2.5, -7.8);
+ctx.moveTo(3.2, -6.8);
+ctx.lineTo(6.8 + hornBoost * 0.45, -14.5 - hornBoost * 0.65);
+ctx.lineTo(6, -5);
+ctx.moveTo(-4, -6.8);
+ctx.lineTo(-6.8 - hornBoost * 0.45, -13.5 - hornBoost * 0.65);
+ctx.lineTo(-2.5, -6.8);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
-// 紫/黄金に光るスリットアイ
+// 鋭いスリットアイ
 ctx.fillStyle = eyeGlow;
 ctx.beginPath();
-ctx.moveTo(2, -17 + bob);
-ctx.lineTo(8, -16.5 + bob);
-ctx.lineTo(4, -15 + bob);
+ctx.moveTo(1.5, -4);
+ctx.lineTo(6.8, -3.5);
+ctx.lineTo(3.2, -2.2);
 ctx.closePath();
 ctx.fill();
-// 腕＆魔導細剣（ぐぐっと溜め中は剣を天へ掲げ、解放で振り下ろす）
+ctx.restore();
+// 細身の腕＆魔導細剣（撃破時は剣を地面に突き立てて体を支える）
 let armRot = -0.25;
-if (isGathering) armRot = -2.45;
-else if (b.state === "mega_release") armRot = 0.75;
-else if (b.state === "dash_prep") armRot = -1.6;
-else if (b.state === "dash_slash") armRot = 0.85;
-else if (b.state === "lightning_cast") armRot = -1.9;
-else if (b.state === "wave_combo") armRot = -0.8 + Math.sin(b.stateTimer * 35) * 0.9;
+let swordRelRot = -1.35;
+if (isDying) {
+armRot = -0.52;
+swordRelRot = 0.28;
+} else if (isGathering) {
+armRot = -2.45;
+} else if (b.state === "mega_release") {
+armRot = 0.75;
+} else if (b.state === "dash_prep") {
+armRot = -1.6;
+} else if (b.state === "dash_slash") {
+armRot = 0.85;
+} else if (b.state === "lightning_cast") {
+armRot = -1.9;
+} else if (b.state === "wave_combo") {
+armRot = -0.8 + Math.sin(b.stateTimer * 35) * 0.9;
+}
 ctx.save();
-ctx.translate(-1, -7 + bob);
+ctx.translate(-0.5, -9 + bob);
 ctx.rotate(armRot);
 ctx.fillStyle = armorDark;
 ctx.strokeStyle = armorRim;
-ctx.fillRect(-2, 0, 5, 13);
-ctx.strokeRect(-2, 0, 5, 13);
-// 魔導細剣（覚醒時は刃が長大化＆蒼紫の二重オーラ）
+ctx.fillRect(-1.5, 0, 4, 12.5);
+ctx.strokeRect(-1.5, 0, 4, 12.5);
+// 魔導細剣（レイピア）
 const bladeLen = isAwakened ? 35 : 27;
-ctx.translate(0, 12);
-ctx.rotate(-1.35);
+ctx.translate(0.5, 11.5);
+ctx.rotate(swordRelRot);
 ctx.fillStyle = "#cbd5e1";
-ctx.fillRect(-4, -1, 8, 2.5);
+ctx.fillRect(-3.5, -1, 7, 2.2);
 ctx.fillStyle = "#ffffff";
 ctx.beginPath();
-ctx.moveTo(-2.2, 1.5);
-ctx.lineTo(2.2, 1.5);
+ctx.moveTo(-1.8, 1.2);
+ctx.lineTo(1.8, 1.2);
 ctx.lineTo(0, bladeLen);
 ctx.closePath();
 ctx.fill();
+if (!isDying) {
 ctx.strokeStyle = isAwakened ? "#38bdf8" : "#e879f9";
-ctx.lineWidth = isAwakened ? 2.6 : 2.0;
+ctx.lineWidth = isAwakened ? 2.4 : 1.8;
 ctx.beginPath();
 ctx.moveTo(0, 2);
 ctx.lineTo(0, bladeLen + 2);
 ctx.stroke();
+}
 ctx.restore();
-// 肩当て（覚醒時は鋭い肩トゲ追加）
+// コンパクトで鋭利な肩当て
 ctx.fillStyle = armorDark;
 ctx.strokeStyle = armorRim;
 ctx.beginPath();
-ctx.moveTo(-7, -10 + bob);
-ctx.lineTo(4, -11 + bob);
-ctx.lineTo(6, -3 + bob);
-ctx.lineTo(-6, -2 + bob);
+ctx.moveTo(-5.5, -12 + bob);
+ctx.lineTo(3.5, -13 + bob);
+ctx.lineTo(5, -5.5 + bob);
+ctx.lineTo(-4.8, -4.5 + bob);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
 if (isAwakened) {
 ctx.fillStyle = armorMid;
 ctx.beginPath();
-ctx.moveTo(-6, -10 + bob);
-ctx.lineTo(-11, -18 + bob);
-ctx.lineTo(-2, -11 + bob);
+ctx.moveTo(-4.8, -12 + bob);
+ctx.lineTo(-9.5, -19 + bob);
+ctx.lineTo(-1.5, -13 + bob);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
 }
-// 手前側の脚＆膝トゲ
-const stride = b.state === "dash_slash" ? 4 : Math.sin(b.animTime * 6) * 1.5;
+ctx.restore(); // 上半身グループ終了
+// 手前側の脚（通常時のみ描画。撃破時は上の立て膝描画に含まれる）
+if (!isDying) {
+const stride = b.state === "dash_slash" ? 3.5 : Math.sin(b.animTime * 6) * 1.4;
 ctx.fillStyle = armorDark;
 ctx.strokeStyle = armorRim;
-ctx.fillRect(1 + stride * 0.4, 6 + bob * 0.3, 6, 17 - crouch * 0.4);
-ctx.strokeRect(1 + stride * 0.4, 6 + bob * 0.3, 6, 17 - crouch * 0.4);
+ctx.fillRect(0.8 + stride * 0.4, 5 + bob * 0.3, 4.8, 19 - crouch * 0.4);
+ctx.strokeRect(0.8 + stride * 0.4, 5 + bob * 0.3, 4.8, 19 - crouch * 0.4);
+// 鋭角な膝当て（ニーガード）
 ctx.fillStyle = armorMid;
 ctx.beginPath();
-ctx.moveTo(6 + stride * 0.4, 11 + crouch * 0.4);
-ctx.lineTo(11 + stride * 0.4, 8 + crouch * 0.4);
-ctx.lineTo(7 + stride * 0.4, 15 + crouch * 0.4);
+ctx.moveTo(4.8 + stride * 0.4, 11 + crouch * 0.4);
+ctx.lineTo(9.2 + stride * 0.4, 8.5 + crouch * 0.4);
+ctx.lineTo(5.6 + stride * 0.4, 15 + crouch * 0.4);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
+}
 ctx.restore();
 // 覚醒中：周囲を大量に漂う紫電＆蒼雷オーブ（前面側）
 if (isAwakened && !isDying) {
@@ -1007,8 +1106,21 @@ ctx.fill();
 }
 }
 }
+// 3.5 撃破時に光の粒子になって舞い上がる消滅パーティクル描画
+for (const pt of s4DissolveParticles) {
+const alpha = Math.max(0, Math.min(1, pt.life / pt.maxLife));
+ctx.save();
+ctx.globalAlpha = alpha;
+ctx.fillStyle = pt.color;
+ctx.shadowColor = pt.color;
+ctx.shadowBlur = 6;
+ctx.beginPath();
+ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+}
 // 4. 突進斬りの巨大紫電スラッシュ弧
-if (b.state === "dash_slash") {
+if (!isDying && b.state === "dash_slash") {
 ctx.save();
 ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
 ctx.scale(safeFacing, 1);
