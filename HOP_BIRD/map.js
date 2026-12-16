@@ -1,4 +1,4 @@
-// ワールドマップ：霊峰の麓から頂上へ登り詰める縦長ダークファンタジー調ステージ選択画面（プレイヤー追尾カメラ対応）
+// ワールドマップ：霊峰の麓から頂上へ登り詰める縦長ダークファンタジー調ステージ選択画面（高精細ゴシック大聖堂＆追尾カメラ）
 
 const MAP_WORLD_HEIGHT = 920;
 
@@ -144,7 +144,6 @@ function updateMap(dt) {
   mapBirdX += (target.x - mapBirdX) * 9 * dt;
   mapBirdY += (target.y - mapBirdY) * 9 * dt;
 
-  // プレイヤーの上下位置に追尾するカメラワーク
   const targetCamY = calcTargetCameraY(mapBirdY);
   mapCameraY += (targetCamY - mapCameraY) * 7.5 * dt;
 }
@@ -302,22 +301,39 @@ function drawGothicRuinTower(x, bottomY, w, h, brokenRight) {
   ctx.restore();
 }
 
-function drawMapCathedralSpire(cx, bottomY, w, h, roofH, roofColor) {
+function drawDetailedGothicSpire(cx, bottomY, w, h, roofH, roofColor) {
   const topY = bottomY - h;
   const peakY = topY - roofH;
 
-  // 白亜・象牙色の石塔身
-  ctx.fillStyle = "#dcd4c4";
-  ctx.fillRect(cx - w / 2, topY, w * 0.65, h);
-  ctx.fillStyle = "#a39885";
-  ctx.fillRect(cx - w / 2 + w * 0.65, topY, w * 0.35, h);
+  ctx.fillStyle = "#cfc5b2";
+  ctx.fillRect(cx - w / 2, topY, w * 0.62, h);
+  ctx.fillStyle = "#968a75";
+  ctx.fillRect(cx - w / 2 + w * 0.62, topY, w * 0.38, h);
 
-  ctx.strokeStyle = "#2c261f";
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = "#241f18";
+  ctx.lineWidth = 0.9;
   ctx.strokeRect(cx - w / 2, topY, w, h);
 
-  // 尖塔屋根
+  // 石積み目地と水平コーニス
+  ctx.strokeStyle = "rgba(45, 38, 30, 0.42)";
+  ctx.lineWidth = 0.6;
+  for (let sy = topY + 8; sy < bottomY - 4; sy += 8) {
+    ctx.beginPath();
+    ctx.moveTo(cx - w / 2, sy);
+    ctx.lineTo(cx + w / 2, sy);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#e6dec8";
+  ctx.fillRect(cx - w / 2 - 1, topY - 1, w + 2, 2);
+  if (h > 36) {
+    ctx.fillRect(cx - w / 2 - 1, topY + h * 0.48, w + 2, 1.8);
+  }
+
+  // 急勾配の尖塔屋根
   ctx.fillStyle = roofColor;
+  ctx.strokeStyle = "#1c1917";
+  ctx.lineWidth = 0.8;
   ctx.beginPath();
   ctx.moveTo(cx, peakY);
   ctx.lineTo(cx + w / 2 + 1.5, topY);
@@ -326,60 +342,213 @@ function drawMapCathedralSpire(cx, bottomY, w, h, roofH, roofColor) {
   ctx.fill();
   ctx.stroke();
 
-  // 尖頭窓
-  if (w >= 12) {
-    ctx.fillStyle = "#241f19";
-    ctx.fillRect(cx - 2, topY + 7, 4, 10);
+  ctx.fillStyle = "rgba(10, 12, 16, 0.38)";
+  ctx.beginPath();
+  ctx.moveTo(cx, peakY);
+  ctx.lineTo(cx + w / 2 + 1.5, topY);
+  ctx.lineTo(cx + 0.5, topY);
+  ctx.closePath();
+  ctx.fill();
+
+  // 十字フィニアル
+  ctx.strokeStyle = "#3f382e";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(cx, peakY);
+  ctx.lineTo(cx, peakY - 4);
+  ctx.moveTo(cx - 1.8, peakY - 2.5);
+  ctx.lineTo(cx + 1.8, peakY - 2.5);
+  ctx.stroke();
+
+  // ランセット窓
+  if (w >= 9 && h >= 20) {
+    const winW = Math.max(2.4, w * 0.25);
+    const winH = Math.min(9, h * 0.22);
+    const wx = cx - winW / 2;
+    const wy = topY + 5;
+    ctx.fillStyle = "#1f1b16";
+    ctx.fillRect(wx, wy, winW, winH);
     ctx.beginPath();
-    ctx.arc(cx, topY + 7, 2, Math.PI, 0);
+    ctx.arc(cx, wy, winW / 2, Math.PI, 0);
     ctx.fill();
   }
 }
 
-function drawCliffStratification(x1, y1, x2, y2, depth) {
+function drawDetailedGothicCathedral() {
+  const baseX = 206;
+  const baseY = 508;
+
   ctx.save();
-  const cliffGrad = ctx.createLinearGradient(0, Math.min(y1, y2), 0, Math.max(y1, y2) + depth);
-  cliffGrad.addColorStop(0, "rgba(18, 22, 30, 0.85)");
-  cliffGrad.addColorStop(1, "rgba(8, 10, 15, 0.95)");
-  ctx.fillStyle = cliffGrad;
 
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.lineTo(x2 - 12, y2 + depth);
-  ctx.lineTo(x1 + 12, y1 + depth);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+  // 1. 城壁と外周城郭の石積み基壇
+  ctx.fillStyle = "#8a7f6c";
+  ctx.strokeStyle = "#26211a";
   ctx.lineWidth = 1;
-  const steps = 6;
-  for (let i = 1; i < steps; i++) {
-    const t = i / steps;
-    const cx = x1 + (x2 - x1) * t;
-    const cy = y1 + (y2 - y1) * t;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy + 2);
-    ctx.lineTo(cx + (i % 2 === 0 ? -4 : 4), cy + depth * 0.75);
-    ctx.stroke();
-  }
-  ctx.restore();
+  ctx.beginPath();
+  ctx.moveTo(baseX - 86, baseY);
+ctx.lineTo(baseX - 78, baseY - 22);
+ctx.lineTo(baseX + 78, baseY - 22);
+ctx.lineTo(baseX + 86, baseY);
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+// 城壁の狭間（クレネル）
+ctx.fillStyle = "#cfc5b2";
+for (let bx = baseX - 76; bx <= baseX + 72; bx += 8) {
+ctx.fillRect(bx, baseY - 25, 5, 3);
 }
-
+// 2. 後列の遠景小尖塔群
+drawDetailedGothicSpire(baseX - 58, baseY - 20, 10, 44, 15, "#363940");
+drawDetailedGothicSpire(baseX - 38, baseY - 20, 11, 58, 18, "#474139");
+drawDetailedGothicSpire(baseX + 38, baseY - 20, 11, 58, 18, "#474139");
+drawDetailedGothicSpire(baseX + 58, baseY - 20, 10, 44, 15, "#363940");
+// 3. 中央主聖堂の身廊＆翼廊ファサード
+const naveW = 46;
+const naveH = 68;
+const naveX = baseX - naveW / 2;
+const naveY = baseY - 20 - naveH;
+ctx.fillStyle = "#d6ccb8";
+ctx.fillRect(naveX, naveY, naveW * 0.65, naveH);
+ctx.fillStyle = "#a69a84";
+ctx.fillRect(naveX + naveW * 0.65, naveY, naveW * 0.35, naveH);
+ctx.strokeStyle = "#26211a";
+ctx.lineWidth = 1;
+ctx.strokeRect(naveX, naveY, naveW, naveH);
+// 石積み横線
+ctx.strokeStyle = "rgba(45, 38, 30, 0.35)";
+ctx.lineWidth = 0.6;
+for (let sy = naveY + 6; sy < baseY - 20; sy += 6) {
+ctx.beginPath();
+ctx.moveTo(naveX, sy);
+ctx.lineTo(naveX + naveW, sy);
+ctx.stroke();
+}
+// 三角破風（ペディメント）と頂上主尖塔
+ctx.fillStyle = "#cfc5b2";
+ctx.strokeStyle = "#26211a";
+ctx.lineWidth = 0.9;
+ctx.beginPath();
+ctx.moveTo(baseX, naveY - 20);
+ctx.lineTo(naveX + naveW + 2, naveY);
+ctx.lineTo(naveX - 2, naveY);
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+drawDetailedGothicSpire(baseX, naveY - 18, 10, 16, 16, "#6e5832");
+// 4. 薔薇窓（ローズウィンドウ）の細密彫刻
+const roseY = naveY + 15;
+ctx.fillStyle = "#1f1b16";
+ctx.beginPath();
+ctx.arc(baseX, roseY, 6.5, 0, Math.PI * 2);
+ctx.fill();
+ctx.strokeStyle = "#ebe4d5";
+ctx.lineWidth = 1;
+ctx.stroke();
+ctx.strokeStyle = "#a69a84";
+ctx.lineWidth = 0.6;
+for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+ctx.beginPath();
+ctx.moveTo(baseX, roseY);
+ctx.lineTo(baseX + Math.cos(a) * 6, roseY + Math.sin(a) * 6);
+ctx.stroke();
+}
+// 盲アーチ列柱（トリフォリウム）
+ctx.fillStyle = "#2b251e";
+for (let ax = naveX + 4; ax <= naveX + naveW - 6; ax += 4.5) {
+if (Math.abs(ax - baseX) < 8) continue;
+ctx.fillRect(ax, naveY + 9, 2, 10);
+}
+// 5. 左右から中央聖堂を支える多層フライングバットレス（飛梁）
+const buttressLevels = Array.of(0, 11, 22);
+for (const dy of buttressLevels) {
+ctx.strokeStyle = "#26211a";
+ctx.lineWidth = 3.2;
+ctx.beginPath();
+ctx.moveTo(baseX - 48, naveY + 24 + dy);
+ctx.quadraticCurveTo(baseX - 35, naveY + 16 + dy, baseX - 22, naveY + 14 + dy);
+ctx.moveTo(baseX + 48, naveY + 24 + dy);
+ctx.quadraticCurveTo(baseX + 35, naveY + 16 + dy, baseX + 22, naveY + 14 + dy);
+ctx.stroke();
+ctx.strokeStyle = "#dfd6c5";
+ctx.lineWidth = 1.8;
+ctx.beginPath();
+ctx.moveTo(baseX - 48, naveY + 24 + dy);
+ctx.quadraticCurveTo(baseX - 35, naveY + 16 + dy, baseX - 22, naveY + 14 + dy);
+ctx.moveTo(baseX + 48, naveY + 24 + dy);
+ctx.quadraticCurveTo(baseX + 35, naveY + 16 + dy, baseX + 22, naveY + 14 + dy);
+ctx.stroke();
+}
+// 6. 前列の双子大尖塔と控え壁タワー
+drawDetailedGothicSpire(baseX - 26, baseY - 18, 12, 74, 20, "#363940");
+drawDetailedGothicSpire(baseX + 26, baseY - 18, 12, 74, 20, "#363940");
+drawDetailedGothicSpire(baseX - 50, baseY - 16, 11, 52, 16, "#474139");
+drawDetailedGothicSpire(baseX + 50, baseY - 16, 11, 52, 16, "#474139");
+drawDetailedGothicSpire(baseX - 70, baseY - 12, 12, 38, 14, "#363940");
+drawDetailedGothicSpire(baseX + 70, baseY - 12, 12, 38, 14, "#363940");
+// 7. 正面大階段と尖頭アーチ正門
+ctx.fillStyle = "#dfd6c5";
+ctx.strokeStyle = "#4a4236";
+ctx.lineWidth = 0.8;
+ctx.beginPath();
+ctx.moveTo(baseX - 10, baseY - 34);
+ctx.lineTo(baseX + 10, baseY - 34);
+ctx.lineTo(baseX + 18, baseY);
+ctx.lineTo(baseX - 18, baseY);
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+for (let sy = baseY - 30; sy < baseY; sy += 4) {
+const r = (sy - (baseY - 34)) / 34;
+ctx.beginPath();
+ctx.moveTo(baseX - 10 - r * 8, sy);
+ctx.lineTo(baseX + 10 + r * 8, sy);
+ctx.stroke();
+}
+// 正門アーチ
+ctx.fillStyle = "#1c1813";
+ctx.fillRect(baseX - 5, baseY - 46, 10, 12);
+ctx.beginPath();
+ctx.arc(baseX, baseY - 46, 5, Math.PI, 0);
+ctx.fill();
+ctx.restore();
+}
+function drawCliffStratification(x1, y1, x2, y2, depth) {
+ctx.save();
+const cliffGrad = ctx.createLinearGradient(0, Math.min(y1, y2), 0, Math.max(y1, y2) + depth);
+cliffGrad.addColorStop(0, "rgba(18, 22, 30, 0.85)");
+cliffGrad.addColorStop(1, "rgba(8, 10, 15, 0.95)");
+ctx.fillStyle = cliffGrad;
+ctx.beginPath();
+ctx.moveTo(x1, y1);
+ctx.lineTo(x2, y2);
+ctx.lineTo(x2 - 12, y2 + depth);
+ctx.lineTo(x1 + 12, y1 + depth);
+ctx.closePath();
+ctx.fill();
+ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+ctx.lineWidth = 1;
+const steps = 6;
+for (let i = 1; i < steps; i++) {
+const t = i / steps;
+const cx = x1 + (x2 - x1) * t;
+const cy = y1 + (y2 - y1) * t;
+ctx.beginPath();
+ctx.moveTo(cx, cy + 2);
+ctx.lineTo(cx + (i % 2 === 0 ? -4 : 4), cy + depth * 0.75);
+ctx.stroke();
+}
+ctx.restore();
+}
 function drawMap() {
-  ctx.save();
-
-  ctx.translate(0, -mapCameraY);
-
-  // ==========================================
-  // 1. 標高によって移り変わる霊峰の空グラデーション
-  // ==========================================
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, MAP_WORLD_HEIGHT);
-  skyGrad.addColorStop(0.0,  "#5e491c"); // 頂上：聖域の黄金空
-  skyGrad.addColorStop(0.18, "#292738"); // 上層：星屑と蒼穹の境界
-skyGrad.addColorStop(0.42, "#19263b"); // 中上層：魔導巨塔の蒼夜
-skyGrad.addColorStop(0.62, "#4a463d"); // 中層：白亜ゴシック王都の黄昏霞
-skyGrad.addColorStop(1.0,  "#0c1b17"); // 麓：深森の夜霧
+ctx.save();
+ctx.translate(0, -mapCameraY);
+// 1. 標高によって移り変わる霊峰の空グラデーション
+const skyGrad = ctx.createLinearGradient(0, 0, 0, MAP_WORLD_HEIGHT);
+skyGrad.addColorStop(0.0,  "#5e491c");
+skyGrad.addColorStop(0.18, "#292738");
+skyGrad.addColorStop(0.42, "#19263b");
+skyGrad.addColorStop(0.62, "#3b3832");
+skyGrad.addColorStop(1.0,  "#0c1b17");
 ctx.fillStyle = skyGrad;
 ctx.fillRect(0, 0, GAME_WIDTH, MAP_WORLD_HEIGHT);
 // 高高度の星屑
@@ -406,13 +575,11 @@ ctx.lineTo(640, 450);
 ctx.lineTo(640, MAP_WORLD_HEIGHT);
 ctx.closePath();
 ctx.fill();
-// ==========================================
-// 2. 霊峰本体（裾野から山頂までそびえ立つ巨大な山体）
-// ==========================================
+// 2. 霊峰本体
 const mountainGrad = ctx.createLinearGradient(0, 110, 0, MAP_WORLD_HEIGHT);
 mountainGrad.addColorStop(0.0,  "#6b5628");
 mountainGrad.addColorStop(0.24, "#24354d");
-mountainGrad.addColorStop(0.52, "#4f483d"); // 中腹：白亜王都の石盤テラス
+mountainGrad.addColorStop(0.52, "#453f36");
 mountainGrad.addColorStop(0.76, "#28332c");
 mountainGrad.addColorStop(1.0,  "#13291e");
 ctx.fillStyle = mountainGrad;
@@ -450,12 +617,10 @@ ctx.closePath();
 ctx.fill();
 drawCliffStratification(135, 835, 315, 835, 28);
 drawCliffStratification(335, 675, 515, 675, 30);
-drawCliffStratification(130, 515, 325, 515, 32);
+drawCliffStratification(118, 512, 325, 512, 32);
 drawCliffStratification(330, 350, 490, 350, 30);
-// ==========================================
 // 3. 標高ごとのランドマーク建築・自然ディテール
-// ==========================================
-// --- 【STAGE 1：霧深き麓の古森（y=740〜880）】 ---
+// --- 【STAGE 1：霧深き麓の古森】 ---
 ctx.fillStyle = "#0e2926";
 ctx.beginPath();
 ctx.moveTo(0, 865);
@@ -491,7 +656,7 @@ const forestCoords = Array.of(
 for (const fc of forestCoords) {
 drawPineTreeCluster(fc.x, fc.y, fc.s);
 }
-// --- 【STAGE 2：山腹のゴシック廃墟（y=580〜700）】 ---
+// --- 【STAGE 2：山腹のゴシック廃墟】 ---
 drawGothicRuinTower(375, 668, 28, 78, false);
 drawGothicRuinTower(408, 665, 36, 102, false);
 drawGothicRuinTower(452, 670, 26, 68, true);
@@ -501,61 +666,9 @@ ctx.beginPath();
 ctx.arc(348, 668, 18, Math.PI, 0);
 ctx.stroke();
 ctx.lineWidth = 1;
-// --- 【STAGE 3：白亜のゴシック大聖堂・王都（y=395〜535）】 ---
-const cathGlow = ctx.createRadialGradient(210, 455, 8, 210, 455, 110);
-cathGlow.addColorStop(0, "rgba(254, 243, 199, 0.35)");
-cathGlow.addColorStop(1, "rgba(254, 243, 199, 0)");
-ctx.fillStyle = cathGlow;
-ctx.beginPath();
-ctx.arc(210, 455, 110, 0, Math.PI * 2);
-ctx.fill();
-// 主聖堂の中央身廊・薔薇窓
-ctx.fillStyle = "#dcd4c4";
-ctx.strokeStyle = "#3a3228";
-ctx.lineWidth = 1.1;
-ctx.fillRect(184, 428, 52, 74);
-ctx.strokeRect(184, 428, 52, 74);
-// 三角破風（ペディメント）
-ctx.beginPath();
-ctx.moveTo(210, 404);
-ctx.lineTo(238, 428);
-ctx.lineTo(182, 428);
-ctx.closePath();
-ctx.fill();
-ctx.stroke();
-// 薔薇窓
-ctx.fillStyle = "#29241e";
-ctx.beginPath();
-ctx.arc(210, 444, 7, 0, Math.PI * 2);
-ctx.fill();
-ctx.strokeStyle = "#f5f0e6";
-ctx.lineWidth = 0.9;
-ctx.stroke();
-// 左右から大聖堂へ架かるフライングバットレス（飛梁）
-ctx.strokeStyle = "#dcd4c4";
-ctx.lineWidth = 3;
-ctx.beginPath();
-ctx.moveTo(154, 464);
-ctx.quadraticCurveTo(170, 452, 185, 448);
-ctx.moveTo(266, 464);
-ctx.quadraticCurveTo(250, 452, 235, 448);
-ctx.stroke();
-// 大聖堂を取り巻く白亜の尖塔群
-drawMapCathedralSpire(152, 504, 14, 52, 18, "#3b3e45");
-drawMapCathedralSpire(178, 502, 15, 78, 22, "#3b3e45");
-drawMapCathedralSpire(210, 406, 12, 18, 16, "#8a6d3b");
-drawMapCathedralSpire(242, 502, 15, 78, 22, "#3b3e45");
-drawMapCathedralSpire(268, 504, 14, 52, 18, "#3b3e45");
-// 大聖堂へ続く白亜の大階段
-ctx.fillStyle = "#e8e1d3";
-ctx.beginPath();
-ctx.moveTo(198, 474);
-ctx.lineTo(222, 474);
-ctx.lineTo(232, 504);
-ctx.lineTo(188, 504);
-ctx.closePath();
-ctx.fill();
-// --- 【STAGE 4：霊峰中腹の魔導巨塔（y=260〜370）】 ---
+// --- 【STAGE 3：白亜のゴシック大聖堂（発光なし・高精細彫刻）】 ---
+drawDetailedGothicCathedral();
+// --- 【STAGE 4：霊峰中腹の魔導巨塔】 ---
 const mageTowers = Array.of(
 { x: 378, y: 274, w: 18, h: 62 },
 { x: 404, y: 248, w: 24, h: 88 },
@@ -586,7 +699,7 @@ ctx.lineTo(364, 306 + floatOffset);
 ctx.lineTo(359, 298 + floatOffset);
 ctx.closePath();
 ctx.fill();
-// --- 【FINAL：山頂の天上門・創造神の聖域（y=65〜195）】 ---
+// --- 【FINAL：山頂の天上門・創造神の聖域】 ---
 const summitGlow = ctx.createRadialGradient(320, 130, 8, 320, 130, 185);
 summitGlow.addColorStop(0.0, "rgba(255, 255, 255, 0.65)");
 summitGlow.addColorStop(0.38, "rgba(254, 240, 138, 0.32)");
@@ -645,9 +758,7 @@ ctx.lineTo(Math.cos(ang) * 39, Math.sin(ang) * 39);
 ctx.stroke();
 }
 ctx.restore();
-// ==========================================
-// 4. 山腹を縫うように登る巡礼の山道（曲線の登山ルート）
-// ==========================================
+// 4. 巡礼の山道
 const pathControlPoints = Array.of(
 { cx: 345, cy: 760 },
 { cx: 310, cy: 565 },
@@ -681,9 +792,7 @@ ctx.stroke();
 }
 ctx.setLineDash(Array.of());
 ctx.lineWidth = 1;
-// ==========================================
 // 5. 各ステージ拠点の紋章ノード
-// ==========================================
 for (let i = 0; i < STAGES.length; i++) {
 const s = STAGES.at(i);
 const isUnlocked = i <= unlockedStage;
@@ -728,18 +837,14 @@ ctx.fillText(s.isBoss ? "★" : String(i + 1), s.x, s.y + 4);
 ctx.textAlign = "left";
 }
 }
-// ==========================================
 // 6. プレイヤー（黒鋼の騎士）の登山アイコン
-// ==========================================
 const hop = Math.abs(Math.sin(mapTime * 6)) * 5;
 ctx.drawImage(playerImg, 0, 0, FRAME_SIZE, FRAME_SIZE, mapBirdX - 16, mapBirdY - 46 - hop, 32, 32);
 if (hasCrown) {
 drawCrown(mapBirdX + 2, mapBirdY - 44 - hop);
 }
 ctx.restore();
-// ==========================================
-// 7. 画面固定ダークファンタジー調UIフレーム
-// ==========================================
+// 7. 画面固定UIフレーム
 ctx.fillStyle = "#090a0f";
 ctx.fillRect(0, 0, GAME_WIDTH, 40);
 ctx.fillStyle = "#c8a45d";

@@ -1,15 +1,17 @@
 // 中ボス：ステージごとの中ボス管理
-// STAGE 1：呪われた大樹（撃破演出：枯れて干からびて崩れる）
-// STAGE 2：泥濘の鋼鉄巨兵（撃破演出：目の光が消え、後方へ重々しく倒れる）
-// STAGE 3：深淵の紫竜 ABYSS WYVERN（極暗紫・紅蓮炎脈・封魔鎖・上空飛翔・着地火炎ブレス・キュインSE＆暗転回転尾撃必中跳ね返し・右クリック大攻撃のみ有効・撃破大爆発）
+// STAGE 1：呪われた大樹
+// STAGE 2：泥濘の鋼鉄巨兵
+// STAGE 3：深淵の紫竜 ABYSS WYVERN（極暗紫・落ち着いた重厚配色・上部飛翔・翼の爆風→空中ブレス連係・遠距離着地ブレス・斬撃カウンター暗転尾撃・撃破大爆発）
 
 let midBoss = null;
 let midBossSpawned = false;
 let rootAttacks = Array.of();
 let mechDebris = Array.of();
 let dragonFlames = Array.of();
-let dragonCounterSlashes = Array.of();
+let dragonWindWaves = Array.of();
+let dragonReflectedSlashes = Array.of();
 let dragonExplosionParts = Array.of();
+let dragonCounterFlashTimer = 0;
 
 function resetMidBoss() {
   midBoss = null;
@@ -17,8 +19,10 @@ function resetMidBoss() {
   rootAttacks = Array.of();
   mechDebris = Array.of();
   dragonFlames = Array.of();
-  dragonCounterSlashes = Array.of();
+  dragonWindWaves = Array.of();
+  dragonReflectedSlashes = Array.of();
   dragonExplosionParts = Array.of();
+  dragonCounterFlashTimer = 0;
 }
 
 function spawnMidBoss(stageIdx) {
@@ -26,8 +30,10 @@ function spawnMidBoss(stageIdx) {
   rootAttacks = Array.of();
   mechDebris = Array.of();
   dragonFlames = Array.of();
-  dragonCounterSlashes = Array.of();
+  dragonWindWaves = Array.of();
+  dragonReflectedSlashes = Array.of();
   dragonExplosionParts = Array.of();
+  dragonCounterFlashTimer = 0;
 
   if (typeof bars !== "undefined") {
     bars = Array.of();
@@ -84,32 +90,30 @@ function spawnMidBoss(stageIdx) {
     };
   } else if (stageIdx === 2) {
     // ==========================================
-    // STAGE 3 中ボス：深淵の紫竜 ABYSS WYVERN
+    // STAGE 3 中ボス：深淵の紫竜（画面上部飛翔・落ち着いた極暗紫配色）
     // ==========================================
     midBoss = {
       type: "dragon",
       name: "深淵の紫竜 ABYSS WYVERN",
-      x: GAME_WIDTH + 90,
-      targetX: GAME_WIDTH - 220,
-      skyBaseY: 64,
-      y: 52,
-      w: 176,
-      h: 142,
-      vx: -95,
-      facing: -1, // -1: 左向き, 1: 右向き
+      x: GAME_WIDTH + 80,
+      targetX: GAME_WIDTH - 210,
+      baseY: 56,
+      y: 48,
+      w: 168,
+      h: 130,
       hp: 30,
       maxHp: 30,
       hitTimer: 0,
       animTime: 0,
       wingPhase: 0,
-      state: "entering", // "entering" | "fly_patrol" | "landing" | "grounded_charge" | "grounded_fire" | "takeoff" | "counter_spin" | "dying"
+      state: "entering", // "entering" | "hover" | "gust_windup" | "gust_blast" | "air_breath_charge" | "air_breath_fire" | "breath_land" | "breath_charge" | "breath_fire" | "breath_takeoff" | "counter_spin" | "dying"
       stateTimer: 0,
-      attackCooldown: 1.8,
-      counterBlackout: 0,
+      attackCooldown: 1.7,
+      counterCooldown: 0,
       spinAngle: 0,
-      tailWhipProgress: 0,
-      reflectedShotDone: false,
+      tailReach: 0,
       breathAngle: Math.PI,
+      pendingCounterBullet: null,
       dyingTimer: 0,
       exploded: false,
       alive: true
@@ -133,6 +137,34 @@ function spawnMidBoss(stageIdx) {
       alive: true
     };
   }
+}
+
+function playDragonCounterSe() {
+  if (typeof masterVolume !== "undefined" && masterVolume <= 0) {
+    return;
+  }
+  const ctxAudio = typeof ensureSeAudioCtx === "function" ? ensureSeAudioCtx() : null;
+  if (!ctxAudio) {
+    return;
+  }
+  const now = ctxAudio.currentTime;
+  const vol = (typeof masterVolume !== "undefined" ? masterVolume : 0.7) * 0.45;
+
+  const osc1 = ctxAudio.createOscillator();
+  const gain1 = ctxAudio.createGain();
+  osc1.type = "triangle";
+  osc1.frequency.setValueAtTime(1180, now);
+  osc1.frequency.exponentialRampToValueAtTime(2850, now + 0.08);
+  osc1.frequency.exponentialRampToValueAtTime(1920, now + 0.24);
+
+  gain1.gain.setValueAtTime(0.0001, now);
+  gain1.gain.linearRampToValueAtTime(vol, now + 0.02);
+  gain1.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+
+  osc1.connect(gain1);
+  gain1.connect(ctxAudio.destination);
+  osc1.start(now);
+  osc1.stop(now + 0.28);
 }
 
 function spawnGroundDebris(centerX, count) {
@@ -168,29 +200,6 @@ function isPlayerTrappedBetweenFeet() {
   return playerCenterX >= innerLeft && playerCenterX <= innerRight;
 }
 
-function triggerDragonCounter(slashX, slashY) {
-  if (!midBoss || midBoss.type !== "dragon" || midBoss.state === "dying" || midBoss.state === "counter_spin") {
-    return;
-  }
-  const dcx = midBoss.x + midBoss.w / 2;
-  midBoss.facing = (player.x + player.w / 2) < dcx ? -1 : 1;
-  midBoss.state = "counter_spin";
-  midBoss.stateTimer = 0;
-  midBoss.counterBlackout = 0.28;
-  midBoss.spinAngle = 0;
-  midBoss.tailWhipProgress = 0;
-  midBoss.reflectedShotDone = false;
-  midBoss.counterOriginX = slashX;
-  midBoss.counterOriginY = slashY;
-
-  if (typeof playDragonCounterSe === "function") {
-    playDragonCounterSe();
-  }
-  triggerShake(0.22, 9);
-  spawnSparks(slashX, slashY, 18, "#f43f5e");
-  spawnSparks(slashX, slashY, 14, "#c084fc");
-}
-
 function updateMidBoss(dt) {
   if (!midBoss || !midBoss.alive) {
     return;
@@ -207,56 +216,58 @@ function updateMidBoss(dt) {
   // STAGE 3：深淵の紫竜の更新処理
   // ------------------------------------------
   if (midBoss.type === "dragon") {
-    const isGroundedState = (midBoss.state === "grounded_charge" || midBoss.state === "grounded_fire");
     const flapSpeed = midBoss.state === "dying"
       ? 14.0
-      : (isGroundedState ? 2.4 : (midBoss.state === "counter_spin" ? 11.0 : 6.8));
+      : (midBoss.state === "gust_windup" || midBoss.state === "gust_blast" ? 13.0 : 6.4);
     midBoss.wingPhase += dt * flapSpeed;
 
-    if (midBoss.counterBlackout > 0) {
-      midBoss.counterBlackout = Math.max(0, midBoss.counterBlackout - dt);
+    if (midBoss.counterCooldown > 0) {
+      midBoss.counterCooldown = Math.max(0, midBoss.counterCooldown - dt);
+    }
+    if (dragonCounterFlashTimer > 0) {
+      dragonCounterFlashTimer = Math.max(0, dragonCounterFlashTimer - dt);
     }
 
     // 火炎ブレス粒子の更新
     for (const f of dragonFlames) {
       f.x += f.vx * dt;
       f.y += f.vy * dt;
-      f.size += 28 * dt;
+      f.size += 24 * dt;
       f.life -= dt;
-      if (f.life <= 0 || f.x < -50 || f.x > GAME_WIDTH + 50 || f.y > floor.y + 10) {
+      if (f.life <= 0 || f.x < -50 || f.y > floor.y + 15) {
         f.alive = false;
       }
     }
     dragonFlames = dragonFlames.filter((f) => f.alive);
 
-    // 尻尾で跳ね返された高速追尾斬撃（プレイヤーが移動していても必ず当たる・視認可能な高速弾）
-    for (const cs of dragonCounterSlashes) {
-      if (!cs.alive) continue;
-      const pcx = player.x + player.w / 2;
-      const pcy = player.y + player.h / 2;
-      const dx = pcx - cs.x;
-      const dy = pcy - cs.y;
-      const dist = Math.hypot(dx, dy);
-
-      cs.speed = Math.min(860, cs.speed + 420 * dt);
-      if (dist > 0) {
-        cs.angle = Math.atan2(dy, dx);
-        cs.x += (dx / dist) * cs.speed * dt;
-        cs.y += (dy / dist) * cs.speed * dt;
-      }
-
-      // プレイヤーに到達したら確実にヒット
-      if (dist <= 18) {
-        cs.alive = false;
-        player.hp = Math.max(0, player.hp - 1);
-        player.hitTimer = HIT_TIME;
-        combo = 0;
-        triggerShake(0.26, 11);
-        spawnHitEffect(pcx, pcy, "#f43f5e");
-        spawnSparks(pcx, pcy, 20, "#c084fc");
+    // 翼の爆風衝撃波リングの更新
+    for (const wv of dragonWindWaves) {
+      wv.x += wv.vx * dt;
+      wv.y += wv.vy * dt;
+      wv.radius += 260 * dt;
+      wv.life -= dt;
+      if (wv.life <= 0) {
+        wv.alive = false;
       }
     }
-    dragonCounterSlashes = dragonCounterSlashes.filter((cs) => cs.alive);
+    dragonWindWaves = dragonWindWaves.filter((wv) => wv.alive);
+
+    // 尻尾で跳ね返された斬撃（プレイヤーが移動していても必ず追尾命中する高速弾）
+    for (const rs of dragonReflectedSlashes) {
+      const pcx = player.x + player.w / 2;
+      const pcy = player.y + player.h / 2;
+      const ang = Math.atan2(pcy - rs.y, pcx - rs.x);
+      rs.angle = ang;
+      rs.vx = Math.cos(ang) * rs.speed;
+      rs.vy = Math.sin(ang) * rs.speed;
+      rs.x += rs.vx * dt;
+      rs.y += rs.vy * dt;
+      rs.life -= dt;
+      if (rs.life <= 0) {
+        rs.alive = false;
+      }
+    }
+    dragonReflectedSlashes = dragonReflectedSlashes.filter((rs) => rs.alive);
 
     // 撃破爆発パーティクルの更新
     for (const ep of dragonExplosionParts) {
@@ -278,33 +289,33 @@ function updateMidBoss(dt) {
 
       if (t < 1.35) {
         midBoss.y += 14 * dt;
-        if (Math.random() < 0.78) {
+        if (Math.random() < 0.75) {
           const sx = midBoss.x + 20 + Math.random() * (midBoss.w - 40);
           const sy = midBoss.y + 20 + Math.random() * (midBoss.h - 40);
-          spawnSparks(sx, sy, 4, Math.random() < 0.5 ? "#c084fc" : "#f43f5e");
+          spawnSparks(sx, sy, 4, Math.random() < 0.5 ? "#9333ea" : "#ea580c");
           triggerShake(0.08, 6);
         }
       }
 
       if (t >= 1.35 && !midBoss.exploded) {
         midBoss.exploded = true;
-        triggerShake(0.8, 18);
-        spawnSparks(cx, cy, 80, "#e879f9");
-        spawnSparks(cx, cy, 60, "#f43f5e");
-        spawnSparks(cx, cy, 45, "#facc15");
+        triggerShake(0.75, 18);
+        spawnSparks(cx, cy, 70, "#a855f7");
+        spawnSparks(cx, cy, 55, "#facc15");
+        spawnSparks(cx, cy, 45, "#dc2626");
 
-        for (let i = 0; i < 48; i++) {
-          const ang = (Math.PI * 2 * i) / 48 + (Math.random() - 0.5) * 0.25;
-          const spd = 120 + Math.random() * 350;
+        for (let i = 0; i < 42; i++) {
+          const ang = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.25;
+          const spd = 110 + Math.random() * 340;
           dragonExplosionParts.push({
             x: cx + (Math.random() - 0.5) * 40,
             y: cy + (Math.random() - 0.5) * 30,
             vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd - 65,
+            vy: Math.sin(ang) * spd - 60,
             size: 8 + Math.random() * 14,
             rot: Math.random() * Math.PI * 2,
             rotSpeed: (Math.random() - 0.5) * 12,
-            color: i % 3 === 0 ? "#a855f7" : (i % 3 === 1 ? "#f43f5e" : "#fde047"),
+            color: i % 3 === 0 ? "#7e22ce" : (i % 3 === 1 ? "#ea580c" : "#eab308"),
             life: 0.65 + Math.random() * 0.45,
             maxLife: 1.1
           });
@@ -318,98 +329,111 @@ function updateMidBoss(dt) {
       return;
     }
 
-    // 2. 画面上部へ飛来登場
+    // 2. 上空からの飛来登場
     if (midBoss.state === "entering") {
       midBoss.x -= 165 * dt;
-      midBoss.y = midBoss.skyBaseY + Math.sin(midBoss.wingPhase) * 10;
+      midBoss.y = midBoss.baseY + Math.sin(midBoss.wingPhase) * 10;
       if (midBoss.x <= midBoss.targetX) {
         midBoss.x = midBoss.targetX;
-        midBoss.state = "fly_patrol";
+        midBoss.state = "hover";
         midBoss.stateTimer = 0;
         triggerShake(0.25, 6);
       }
       return;
     }
 
-    // 3. 基本状態：画面の上の方で飛び回る
-    if (midBoss.state === "fly_patrol") {
+    // 3. 基本状態：画面上部をバサバサと飛び回る
+    if (midBoss.state === "hover") {
       midBoss.stateTimer += dt;
-      midBoss.x += midBoss.vx * dt;
-      midBoss.y = midBoss.skyBaseY + Math.sin(midBoss.wingPhase * 0.85) * 14;
+      midBoss.spinAngle = 0;
+      midBoss.tailReach = Math.max(0, midBoss.tailReach - 4 * dt);
 
-      if (midBoss.x < 65) {
-        midBoss.x = 65;
-        midBoss.vx = Math.abs(midBoss.vx);
-        midBoss.facing = 1;
-      } else if (midBoss.x + midBoss.w > GAME_WIDTH - 65) {
-        midBoss.x = GAME_WIDTH - 65 - midBoss.w;
-midBoss.vx = -Math.abs(midBoss.vx);
-midBoss.facing = -1;
-}
-// プレイヤーが通常斬撃を飛ばしてきたら即座にカウンター態勢へ
-if (typeof bullets !== "undefined") {
-const incoming = bullets.find((b) => b.alive && Math.hypot((b.x + b.w / 2) - (midBoss.x + midBoss.w / 2), (b.y + b.h / 2) - (midBoss.y + midBoss.h / 2)) < 175);
-if (incoming) {
-const sx = incoming.x + incoming.w / 2;
-const sy = incoming.y + incoming.h / 2;
-incoming.alive = false;
-bullets = bullets.filter((b) => b.alive);
-triggerDragonCounter(sx, sy);
-return;
-}
-}
+      midBoss.x = midBoss.targetX - 35 + Math.cos(midBoss.animTime * 0.65) * 65;
+midBoss.y = midBoss.baseY + Math.sin(midBoss.wingPhase) * 11;
 midBoss.attackCooldown -= dt;
 if (midBoss.attackCooldown <= 0) {
-// 火を噴く前に地面へ着地する動作へ移行
-midBoss.state = "landing";
+const distX = (midBoss.x + 40) - (player.x + player.w / 2);
+if (distX < 235) {
+// プレイヤーが近い：翼で爆風を起こして画面左端へ吹き飛ばす
+midBoss.state = "gust_windup";
 midBoss.stateTimer = 0;
-midBoss.facing = (player.x + player.w / 2) < (midBoss.x + midBoss.w / 2) ? -1 : 1;
+} else {
+// プレイヤーが遠い：地面に着地してから火を噴く
+midBoss.state = "breath_land";
+midBoss.stateTimer = 0;
+}
 }
 return;
 }
-// 4. 地面へ降下・着地
-if (midBoss.state === "landing") {
-const groundY = floor.y - midBoss.h + 6;
-midBoss.y += 340 * dt;
-midBoss.facing = (player.x + player.w / 2) < (midBoss.x + midBoss.w / 2) ? -1 : 1;
-if (midBoss.y >= groundY) {
-midBoss.y = groundY;
-midBoss.state = "grounded_charge";
-midBoss.stateTimer = 0;
-triggerShake(0.32, 9);
-spawnSparks(midBoss.x + midBoss.w / 2, floor.y - 4, 22, "#a855f7");
-}
-return;
-}
-// 5. 地面に着地した状態で火炎ブレスを溜める
-if (midBoss.state === "grounded_charge") {
+// 4A. 近距離時：翼の爆風・予備動作
+if (midBoss.state === "gust_windup") {
 midBoss.stateTimer += dt;
-midBoss.y = floor.y - midBoss.h + 6;
-midBoss.facing = (player.x + player.w / 2) < (midBoss.x + midBoss.w / 2) ? -1 : 1;
-const mouthX = midBoss.facing === -1 ? midBoss.x + 24 : midBoss.x + midBoss.w - 24;
+midBoss.y = midBoss.baseY - 12 + Math.sin(midBoss.wingPhase) * 6;
+if (midBoss.stateTimer >= 0.36) {
+midBoss.state = "gust_blast";
+midBoss.stateTimer = 0;
+triggerShake(0.45, 13);
+const wx = midBoss.x + 40;
+const wy = midBoss.y + 65;
+for (let i = 0; i < 4; i++) {
+dragonWindWaves.push({
+x: wx - i * 18,
+y: wy + i * 14,
+vx: -480,
+vy: 140,
+radius: 28 + i * 12,
+life: 0.65,
+maxLife: 0.65,
+alive: true
+});
+}
+spawnSparks(wx, wy, 24, "#cbd5e1");
+}
+return;
+}
+// 4B. 近距離時：翼の爆風発生（プレイヤーを画面左端へ強制ノックバックし、必ず次の空中ブレスへ繋ぐ）
+if (midBoss.state === "gust_blast") {
+midBoss.stateTimer += dt;
+if (player.x > 16) {
+player.x = Math.max(12, player.x - 760 * dt);
+player.facing = 1;
+}
+if (midBoss.stateTimer >= 0.48) {
+// 爆風で画面端へ追いやった直後、必ず空中にいるまま火を噴く
+midBoss.state = "air_breath_charge";
+midBoss.stateTimer = 0;
+const mouthX = midBoss.x + 22;
 const mouthY = midBoss.y + 42;
-if (Math.random() < 0.7) {
-spawnSparks(mouthX, mouthY, 2, "#f43f5e");
-}
-if (midBoss.stateTimer >= 0.55) {
-midBoss.state = "grounded_fire";
-midBoss.stateTimer = 0;
-midBoss.breathAngle = midBoss.facing === -1 ? Math.PI - 0.08 : 0.08;
-triggerShake(0.35, 7);
+midBoss.breathAngle = Math.atan2((player.y + player.h / 2) - mouthY, (player.x + player.w / 2) - mouthX);
 }
 return;
 }
-// 6. 地面に着地した状態で火を噴く攻撃
-if (midBoss.state === "grounded_fire") {
+// 4C. 爆風直後の空中火炎ブレス（溜め）
+if (midBoss.state === "air_breath_charge") {
 midBoss.stateTimer += dt;
-midBoss.y = floor.y - midBoss.h + 6;
-const mouthX = midBoss.facing === -1 ? midBoss.x + 20 : midBoss.x + midBoss.w - 20;
-const mouthY = midBoss.y + 48;
+midBoss.y = midBoss.baseY + Math.sin(midBoss.wingPhase) * 8;
+if (Math.random() < 0.6) {
+spawnSparks(midBoss.x + 22, midBoss.y + 42, 2, "#ea580c");
+}
+if (midBoss.stateTimer >= 0.42) {
+midBoss.state = "air_breath_fire";
+midBoss.stateTimer = 0;
+triggerShake(0.35, 8);
+}
+return;
+}
+// 4D. 爆風直後の空中火炎ブレス（空中に留まったまま放射）
+if (midBoss.state === "air_breath_fire") {
+midBoss.stateTimer += dt;
+midBoss.y = midBoss.baseY + Math.sin(midBoss.wingPhase) * 7;
+const mouthX = midBoss.x + 18;
+const mouthY = midBoss.y + 44;
+const desiredAngle = Math.atan2((player.y + player.h / 2) - mouthY, (player.x + player.w / 2) - mouthX);
+midBoss.breathAngle += (desiredAngle - midBoss.breathAngle) * 2.2 * dt;
 for (let i = 0; i < 2; i++) {
-const spread = (Math.random() - 0.5) * 0.22;
-const baseDir = midBoss.facing === -1 ? Math.PI : 0;
-const ang = baseDir + (midBoss.facing === -1 ? -0.06 : 0.06) + spread;
-const spd = 350 + Math.random() * 90;
+const spread = (Math.random() - 0.5) * 0.2;
+const ang = midBoss.breathAngle + spread;
+const spd = 380 + Math.random() * 90;
 dragonFlames.push({
 x: mouthX,
 y: mouthY,
@@ -421,53 +445,117 @@ maxLife: 1.05,
 alive: true
 });
 }
-if (midBoss.stateTimer >= 1.15) {
-midBoss.state = "takeoff";
+if (midBoss.stateTimer >= 1.05) {
+midBoss.state = "hover";
 midBoss.stateTimer = 0;
-triggerShake(0.2, 6);
-spawnSparks(midBoss.x + midBoss.w / 2, floor.y - 4, 16, "#c084fc");
+midBoss.attackCooldown = 2.0;
 }
 return;
 }
-// 7. 再び画面上部へ飛び上がる
-if (midBoss.state === "takeoff") {
-midBoss.y -= 310 * dt;
-if (midBoss.y <= midBoss.skyBaseY) {
-midBoss.y = midBoss.skyBaseY;
-midBoss.state = "fly_patrol";
-midBoss.stateTimer = 0;
-midBoss.attackCooldown = 2.2;
-}
-return;
-}
-// 8. カウンター回転＋尻尾で斬撃跳ね返し（必中高速斬撃発射）
-if (midBoss.state === "counter_spin") {
+// 5A. 遠距離時：地面に着地する降下動作
+if (midBoss.state === "breath_land") {
 midBoss.stateTimer += dt;
-const prog = Math.min(1, midBoss.stateTimer / 0.34);
-midBoss.spinAngle = prog * Math.PI * 2 * (midBoss.facing === -1 ? -1 : 1);
-midBoss.tailWhipProgress = Math.sin(prog * Math.PI);
-// 回転の頂点で尻尾から必中の高速斬撃を射出
-if (prog >= 0.45 && !midBoss.reflectedShotDone) {
-midBoss.reflectedShotDone = true;
-const ox = midBoss.counterOriginX || (midBoss.x + midBoss.w / 2);
-const oy = midBoss.counterOriginY || (midBoss.y + midBoss.h / 2);
-const pcx = player.x + player.w / 2;
-const pcy = player.y + player.h / 2;
-const ang = Math.atan2(pcy - oy, pcx - ox);
-dragonCounterSlashes.push({
-x: ox,
-y: oy,
-angle: ang,
-speed: 580,
+const landY = floor.y - midBoss.h + 4;
+midBoss.y += (landY - midBoss.y) * 9 * dt;
+if (Math.abs(landY - midBoss.y) < 5 || midBoss.stateTimer >= 0.55) {
+midBoss.y = landY;
+midBoss.state = "breath_charge";
+midBoss.stateTimer = 0;
+triggerShake(0.28, 9);
+spawnSparks(midBoss.x + midBoss.w / 2, floor.y - 4, 16, "#78716c");
+}
+return;
+}
+// 5B. 遠距離時：地面に着地した状態で火を溜める
+if (midBoss.state === "breath_charge") {
+midBoss.stateTimer += dt;
+midBoss.y = floor.y - midBoss.h + 4;
+const mouthX = midBoss.x + 20;
+const mouthY = midBoss.y + 42;
+if (Math.random() < 0.65) {
+spawnSparks(mouthX, mouthY, 2, "#ea580c");
+}
+if (midBoss.stateTimer >= 0.5) {
+midBoss.state = "breath_fire";
+midBoss.stateTimer = 0;
+const targetY = Math.max(180, Math.min(floor.y - 12, player.y + player.h / 2));
+midBoss.breathAngle = Math.atan2(targetY - mouthY, (player.x + player.w / 2) - mouthX);
+triggerShake(0.35, 8);
+}
+return;
+}
+// 5C. 遠距離時：地面に着地した状態で火炎ブレス放射
+if (midBoss.state === "breath_fire") {
+midBoss.stateTimer += dt;
+midBoss.y = floor.y - midBoss.h + 4;
+const mouthX = midBoss.x + 18;
+const mouthY = midBoss.y + 44;
+const desiredAngle = Math.atan2((player.y + player.h / 2) - mouthY, (player.x + player.w / 2) - mouthX);
+midBoss.breathAngle += (desiredAngle - midBoss.breathAngle) * 1.9 * dt;
+for (let i = 0; i < 2; i++) {
+const spread = (Math.random() - 0.5) * 0.2;
+const ang = midBoss.breathAngle + spread;
+const spd = 350 + Math.random() * 90;
+dragonFlames.push({
+x: mouthX,
+y: mouthY,
+vx: Math.cos(ang) * spd,
+vy: Math.sin(ang) * spd,
+size: 11 + Math.random() * 6,
+life: 1.0,
+maxLife: 1.0,
 alive: true
 });
-spawnSparks(ox, oy, 22, "#f43f5e");
-triggerShake(0.22, 10);
 }
-if (midBoss.stateTimer >= 0.42) {
+if (midBoss.stateTimer >= 1.1) {
+midBoss.state = "breath_takeoff";
+midBoss.stateTimer = 0;
+}
+return;
+}
+// 5D. ブレス後の再浮上（画面上部へ戻る）
+if (midBoss.state === "breath_takeoff") {
+midBoss.stateTimer += dt;
+midBoss.y += (midBoss.baseY - midBoss.y) * 7 * dt;
+if (Math.abs(midBoss.y - midBoss.baseY) < 8 || midBoss.stateTimer >= 0.65) {
+midBoss.y = midBoss.baseY;
+midBoss.state = "hover";
+midBoss.stateTimer = 0;
+midBoss.attackCooldown = 2.0;
+}
+return;
+}
+// 6. 通常斬撃カウンター：回転して尻尾で斬撃を跳ね返す
+if (midBoss.state === "counter_spin") {
+midBoss.stateTimer += dt;
+const prog = Math.min(1, midBoss.stateTimer / 0.32);
+midBoss.spinAngle = prog * Math.PI * 2;
+midBoss.tailReach = Math.sin(prog * Math.PI);
+if (prog >= 0.45 && midBoss.pendingCounterBullet) {
+const startX = midBoss.x + 24;
+const startY = midBoss.y + midBoss.h * 0.65;
+const pcx = player.x + player.w / 2;
+const pcy = player.y + player.h / 2;
+const ang = Math.atan2(pcy - startY, pcx - startX);
+// 視認できる程度に速く、プレイヤーが移動していても必ず追尾命中する反射斬撃
+dragonReflectedSlashes.push({
+x: startX,
+y: startY,
+vx: Math.cos(ang) * 430,
+vy: Math.sin(ang) * 430,
+speed: 430,
+angle: ang,
+life: 2.2,
+alive: true
+});
+spawnSparks(startX, startY, 18, "#a855f7");
+triggerShake(0.25, 10);
+midBoss.pendingCounterBullet = null;
+}
+if (midBoss.stateTimer >= 0.36) {
 midBoss.spinAngle = 0;
-midBoss.tailWhipProgress = 0;
-midBoss.state = "takeoff";
+midBoss.tailReach = 0;
+midBoss.state = "hover";
 midBoss.stateTimer = 0;
 }
 return;
@@ -731,7 +819,7 @@ return;
 if (midBoss.type === "dragon" && !isHeavyAttack) {
 const cx = hitPosX !== null ? hitPosX : midBoss.x + midBoss.w / 2;
 const cy = midBoss.y + midBoss.h / 2;
-triggerDragonCounter(cx, cy);
+spawnSparks(cx, cy, 6, "#94a3b8");
 return;
 }
 midBoss.hp = Math.max(0, midBoss.hp - amount);
@@ -741,19 +829,19 @@ const cx = hitPosX !== null
 : (midBoss.type === "mech" ? (midBoss.leftFootX + midBoss.rightFootX + midBoss.w) / 2 : midBoss.x + midBoss.w / 2);
 const cy = Math.max(50, midBoss.y + midBoss.h / 2);
 const sparkColor = midBoss.type === "dragon"
-? "#e879f9"
+? "#a855f7"
 : (midBoss.type === "mech" ? "#38bdf8" : "#a3e635");
-spawnSparks(cx, cy, 12, sparkColor);
+spawnSparks(cx, cy, 10, sparkColor);
 if (midBoss.hp <= 0) {
 midBoss.state = "dying";
 midBoss.dyingTimer = 0;
 midBoss.crashed = false;
 midBoss.exploded = false;
-midBoss.counterBlackout = 0;
 rootAttacks = Array.of();
 mechDebris = Array.of();
 dragonFlames = Array.of();
-dragonCounterSlashes = Array.of();
+dragonWindWaves = Array.of();
+dragonReflectedSlashes = Array.of();
 combo += 1;
 spawnHitEffect(cx, cy, "#facc15");
 triggerShake(0.45, 10);
@@ -767,25 +855,48 @@ if ((midBoss.type === "treant" || midBoss.type === "dragon") && midBoss.state ==
 return;
 }
 // ==========================================
-// 深淵の紫竜の当たり判定（斬撃は無効＆カウンター跳ね返し発動）
+// 深淵の紫竜の当たり判定
 // ==========================================
 if (midBoss.type === "dragon") {
 const bodyBox = {
-x: midBoss.x + 24,
-y: midBoss.y + 20,
+x: midBoss.x + 28,
+y: midBoss.y + 24,
 w: midBoss.w - 48,
-h: midBoss.h - 32
+h: midBoss.h - 38
 };
+// 通常斬撃（水色斬撃）が当たると、キュインッSE＋一瞬暗転＋回転尾撃で斬撃を反射
 for (const b of bullets) {
 if (!b.alive) continue;
 if (aabb(b, bodyBox)) {
-const bx = b.x + b.w / 2;
-const by = b.y + b.h / 2;
 b.alive = false;
-triggerDragonCounter(bx, by);
+spawnSparks(b.x + b.w / 2, b.y + b.h / 2, 10, "#e2e8f0");
+if (midBoss.state !== "counter_spin") {
+playDragonCounterSe();
+dragonCounterFlashTimer = 0.24;
+midBoss.state = "counter_spin";
+midBoss.stateTimer = 0;
+midBoss.spinAngle = 0;
+midBoss.pendingCounterBullet = true;
+}
 }
 }
 bullets = bullets.filter((b) => b.alive);
+// 跳ね返された斬撃（必ず追尾命中する）
+for (const rs of dragonReflectedSlashes) {
+if (!rs.alive) continue;
+const rsBox = { x: rs.x - 9, y: rs.y - 9, w: 18, h: 18 };
+if (aabb(player, rsBox)) {
+rs.alive = false;
+if (player.hitTimer <= 0) {
+player.hp -= 1;
+player.hitTimer = HIT_TIME;
+combo = 0;
+}
+spawnHitEffect(player.x + player.w / 2, player.y + player.h / 2, "#a855f7");
+}
+}
+dragonReflectedSlashes = dragonReflectedSlashes.filter((rs) => rs.alive);
+// 本体接触（踏みつけも無効）
 if (aabb(player, bodyBox)) {
 const isStomping = player.vy > 0 && prevBottom <= bodyBox.y + 20;
 if (isStomping) {
@@ -797,20 +908,21 @@ player.hitTimer = HIT_TIME;
 combo = 0;
 }
 }
+// 火炎ブレス粒子との当たり判定
 for (const f of dragonFlames) {
 if (!f.alive) continue;
 const flameBox = {
-x: f.x - f.size * 0.36,
-y: f.y - f.size * 0.36,
-w: f.size * 0.72,
-h: f.size * 0.72
+x: f.x - f.size * 0.38,
+y: f.y - f.size * 0.38,
+w: f.size * 0.76,
+h: f.size * 0.76
 };
 if (player.hitTimer <= 0 && aabb(player, flameBox)) {
 f.alive = false;
 player.hp -= 1;
 player.hitTimer = HIT_TIME;
 combo = 0;
-spawnHitEffect(player.x + player.w / 2, player.y + player.h / 2, "#f43f5e");
+spawnHitEffect(player.x + player.w / 2, player.y + player.h / 2, "#ea580c");
 break;
 }
 }
@@ -874,101 +986,83 @@ combo = 0;
 }
 }
 // ==========================================
-// 高精細描画処理（深淵の紫竜：参考画像1準拠ディテール）
+// 高精細描画処理（深淵の紫竜・泥濘の鋼鉄巨兵・呪われた大樹）
 // ==========================================
-function drawDragonWingDetailed(shoulderX, shoulderY, wingSpan, flapSin, isBackWing, isHit, state) {
+function drawDragonWing(shoulderX, shoulderY, wingSpan, flapSin, isBackWing, isHit, state) {
 ctx.save();
 ctx.translate(shoulderX, shoulderY);
-let baseRot = isBackWing ? 0.32 : -0.22;
-if (state === "grounded_charge" || state === "grounded_fire") {
+let baseRot = isBackWing ? 0.35 : -0.18;
+if (state === "breath_charge" || state === "breath_fire" || state === "air_breath_charge" || state === "air_breath_fire") {
 baseRot += 0.36;
-} else if (state === "counter_spin") {
-baseRot -= 0.3;
+} else if (state === "gust_windup" || state === "gust_blast") {
+baseRot -= 0.25;
 }
-const flapAngle = flapSin * (isBackWing ? 0.38 : 0.54);
+const flapAngle = flapSin * (isBackWing ? 0.44 : 0.58);
 ctx.rotate(baseRot + flapAngle);
-const scaleFactor = isBackWing ? 0.76 : 1.0;
+const scaleFactor = isBackWing ? 0.78 : 1.0;
 ctx.scale(scaleFactor, scaleFactor);
-// 極暗紫＋紅蓮エッジグラデーション翼膜
-const memGrad = ctx.createLinearGradient(0, -25, wingSpan, 62);
+// 落ち着いた極暗紫・黒紫スレートグラデーション（派手さを抑えた重厚な配色）
+const memGrad = ctx.createLinearGradient(0, -20, wingSpan, 55);
 if (isHit) {
 memGrad.addColorStop(0, "#ffffff");
-memGrad.addColorStop(1, "#f0abfc");
+memGrad.addColorStop(1, "#e9d5ff");
 } else if (isBackWing) {
-memGrad.addColorStop(0, "#0f0518");
-memGrad.addColorStop(0.65, "#230c36");
-memGrad.addColorStop(1, "#4c0519");
+memGrad.addColorStop(0, "#0b0612");
+memGrad.addColorStop(0.6, "#170d24");
+memGrad.addColorStop(1, "#261638");
 } else {
-memGrad.addColorStop(0, "#160724");
-memGrad.addColorStop(0.55, "#2d1047");
-memGrad.addColorStop(0.88, "#581c5c");
-memGrad.addColorStop(1, "#881337");
+memGrad.addColorStop(0, "#12091d");
+memGrad.addColorStop(0.55, "#211233");
+memGrad.addColorStop(1, "#351e4a");
 }
-const bendY = flapSin * 26;
+const bendY = flapSin * 28;
 const tipX = wingSpan;
-const tipY = -32 + bendY;
+const tipY = -28 + bendY;
 ctx.fillStyle = memGrad;
-ctx.strokeStyle = isHit ? "#ffffff" : "#07020c";
+ctx.strokeStyle = isHit ? "#ffffff" : "#07030c";
 ctx.lineWidth = 1.8;
 ctx.beginPath();
 ctx.moveTo(0, 0);
-ctx.quadraticCurveTo(wingSpan * 0.44, -38 + bendY * 0.4, tipX, tipY);
-ctx.quadraticCurveTo(wingSpan * 0.84, 14 + bendY * 0.8, wingSpan * 0.72, 52 + bendY * 0.68);
-ctx.quadraticCurveTo(wingSpan * 0.56, 36 + bendY * 0.52, wingSpan * 0.42, 62 + bendY * 0.48);
-ctx.quadraticCurveTo(wingSpan * 0.25, 44 + bendY * 0.32, 6, 56);
+ctx.quadraticCurveTo(wingSpan * 0.42, -34 + bendY * 0.4, tipX, tipY);
+ctx.quadraticCurveTo(wingSpan * 0.82, 12 + bendY * 0.8, wingSpan * 0.68, 46 + bendY * 0.65);
+ctx.quadraticCurveTo(wingSpan * 0.52, 34 + bendY * 0.5, wingSpan * 0.38, 56 + bendY * 0.45);
+ctx.quadraticCurveTo(wingSpan * 0.22, 42 + bendY * 0.3, 8, 52);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
-// 翼膜内の蒼白い稲妻状のエネルギー脈（参考画像1）
-if (!isHit) {
-ctx.strokeStyle = "rgba(192, 132, 252, 0.38)";
-ctx.lineWidth = 1.1;
+// 翼膜の脈絡ライン（控えめな暗紫スレート）
+ctx.strokeStyle = isHit ? "#f3e8ff" : "rgba(107, 70, 145, 0.32)";
+ctx.lineWidth = 1.0;
 ctx.beginPath();
-ctx.moveTo(wingSpan * 0.22, 8);
-ctx.lineTo(wingSpan * 0.42, 18 + bendY * 0.3);
-ctx.lineTo(wingSpan * 0.62, 12 + bendY * 0.5);
-  ctx.moveTo(wingSpan * 0.35, 28 + bendY * 0.3);
-  ctx.lineTo(wingSpan * 0.56, 36 + bendY * 0.5);
-  ctx.stroke();
-
-  // 翼下縁の灼熱オーラ縁取り
-  ctx.strokeStyle = "rgba(244, 63, 94, 0.55)";
-  ctx.lineWidth = 1.6;
-
-ctx.beginPath();
-ctx.moveTo(tipX, tipY);
-ctx.quadraticCurveTo(wingSpan * 0.84, 14 + bendY * 0.8, wingSpan * 0.72, 52 + bendY * 0.68);
+ctx.moveTo(wingSpan * 0.25, 8);
+ctx.lineTo(wingSpan * 0.58, 22 + bendY * 0.5);
+ctx.moveTo(wingSpan * 0.35, 28 + bendY * 0.3);
+ctx.lineTo(wingSpan * 0.56, 36 + bendY * 0.5);
 ctx.stroke();
-}
-// 主翼骨
-ctx.strokeStyle = isHit ? "#fef08a" : "#0c0414";
-ctx.lineWidth = 4.6;
+// 翼の骨組み
+ctx.strokeStyle = isHit ? "#fef08a" : "#0e0717";
+ctx.lineWidth = 4.2;
 ctx.lineCap = "round";
 ctx.beginPath();
 ctx.moveTo(0, 0);
-ctx.quadraticCurveTo(wingSpan * 0.44, -38 + bendY * 0.4, tipX, tipY);
+ctx.quadraticCurveTo(wingSpan * 0.42, -34 + bendY * 0.4, tipX, tipY);
 ctx.stroke();
-// 翼関節の紅蓮クリスタル爪
-const jointX = wingSpan * 0.46;
-const jointY = -21 + bendY * 0.4;
-ctx.fillStyle = isHit ? "#ffffff" : "#e11d48";
-ctx.strokeStyle = "#09030f";
-ctx.lineWidth = 1.2;
+// 翼爪スパイク（鈍い銀紫）
+ctx.fillStyle = isHit ? "#ffffff" : "#64748b";
 ctx.beginPath();
-ctx.moveTo(jointX - 3, jointY);
-ctx.lineTo(jointX + 2, jointY - 15);
-ctx.lineTo(jointX + 7, jointY + 2);
+ctx.moveTo(wingSpan * 0.44, -20 + bendY * 0.4);
+ctx.lineTo(wingSpan * 0.48, -31 + bendY * 0.4);
+ctx.lineTo(wingSpan * 0.52, -18 + bendY * 0.4);
 ctx.closePath();
 ctx.fill();
-ctx.stroke();
 // 指骨リブ
-ctx.strokeStyle = isHit ? "#f5d0fe" : "#180829";
-ctx.lineWidth = 2.1;
+ctx.strokeStyle = isHit ? "#f5d0fe" : "#160b24";
+ctx.lineWidth = 2.0;
 ctx.beginPath();
-ctx.moveTo(jointX, jointY + 2);
-ctx.lineTo(wingSpan * 0.72, 52 + bendY * 0.68);
-ctx.moveTo(jointX, jointY + 2);
-ctx.lineTo(wingSpan * 0.42, 62 + bendY * 0.48);
+ctx.moveTo(wingSpan * 0.44, -18 + bendY * 0.4);
+ctx.lineTo(wingSpan * 0.68, 46 + bendY * 0.65);
+ctx.moveTo(wingSpan * 0.44, -18 + bendY * 0.4);
+ctx.lineTo(wingSpan * 0.38, 56 + bendY * 0.45);
 ctx.stroke();
 ctx.restore();
 }
@@ -977,7 +1071,14 @@ const isDying = midBoss.state === "dying";
 const isHit = midBoss.hitTimer > 0;
 const flapSin = Math.sin(midBoss.wingPhase);
 const state = midBoss.state;
-// 撃破爆発後の破片フェード
+// カウンター発生時の一瞬暗転オーバーレイ
+if (dragonCounterFlashTimer > 0) {
+const darkAlpha = Math.min(0.68, (dragonCounterFlashTimer / 0.24) * 0.68);
+ctx.save();
+ctx.fillStyle = "rgba(4, 3, 8, " + darkAlpha + ")";
+ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+ctx.restore();
+}
 if (isDying && midBoss.dyingTimer >= 1.45) {
 for (const ep of dragonExplosionParts) {
 const alpha = Math.max(0, ep.life / ep.maxLife);
@@ -994,7 +1095,11 @@ return;
 ctx.save();
 const cx = midBoss.x + midBoss.w / 2;
 const cy = midBoss.y + midBoss.h / 2;
-// 撃破直前の激しい振動と紫電膨張
+if (state === "counter_spin" && midBoss.spinAngle !== 0) {
+ctx.translate(cx, cy);
+ctx.rotate(-midBoss.spinAngle);
+ctx.translate(-cx, -cy);
+}
 if (isDying) {
 const shakeX = Math.sin(midBoss.dyingTimer * 75) * 6;
 const shakeY = Math.cos(midBoss.dyingTimer * 65) * 4;
@@ -1003,39 +1108,28 @@ ctx.translate(cx + shakeX, cy + shakeY);
 ctx.scale(swell, swell);
 ctx.translate(-cx, -cy);
 }
-// カウンター回転アニメーション
-if (state === "counter_spin") {
-ctx.translate(cx, cy);
-ctx.rotate(midBoss.spinAngle);
-ctx.translate(-cx, -cy);
-}
-// 向き反転（デフォルトは左向き -1）
-ctx.translate(cx, cy);
-ctx.scale(midBoss.facing === 1 ? -1 : 1, 1);
-ctx.translate(-cx, -cy);
 const x = midBoss.x;
 const y = midBoss.y;
-const bodyDark = isHit ? "#ffffff" : "#11051c";
-const bodyMid = isHit ? "#f5d0fe" : "#220b38";
-const scaleLight = isHit ? "#fde047" : "#3b175c";
-const bellySteel = isHit ? "#fef08a" : "#4c4359";
-const crimsonGlow = isHit ? "#ffffff" : "#e11d48";
-const crimsonBright = isHit ? "#ffffff" : "#fb7185";
-const cyanGem = isHit ? "#ffffff" : "#22d3ee";
+// 派手さを抑えた重厚ダークパープル・黒鉄配色
+const bodyDark = isHit ? "#ffffff" : "#0e0717";
+const bodyMid = isHit ? "#f3e8ff" : "#1b0f2b";
+const bellyColor = isHit ? "#fde047" : "#2e1a42";
+const hornColor = isHit ? "#ffffff" : "#6b5b8c";
+const spineColor = isHit ? "#fef08a" : "#4c3d69";
 // 1. 奥側の翼
-drawDragonWingDetailed(x + 92, y + 48, 116, flapSin, true, isHit, state);
-// 2. 鉄鎖と長い尻尾（カウンター回転時は巨大な紫紅の尾撃アークを描く）
+drawDragonWing(x + 88, y + 48, 108, flapSin, true, isHit, state);
+// 2. 長くしなやかな尻尾
 ctx.save();
-const tailBaseX = x + 122;
-const tailBaseY = y + 90;
+const tailBaseX = x + 118;
+const tailBaseY = y + 86;
+const whipExtend = midBoss.tailReach * 110;
 const wave = Math.sin(midBoss.wingPhase * 0.85) * 14;
-const whipExtend = midBoss.tailWhipProgress * 120;
-const tailTipX = state === "counter_spin" ? (x - 45 - whipExtend) : (x + 165 + wave * 0.5);
-const tailTipY = state === "counter_spin" ? (y + 52) : (y + 34 + wave);
-const cp1X = state === "counter_spin" ? (x + 60) : (x + 162);
-const cp1Y = state === "counter_spin" ? (y + 142) : (y + 132 + wave * 0.6);
-ctx.strokeStyle = "#07020c";
-ctx.lineWidth = 15;
+const tailTipX = state === "counter_spin" ? (x - 45 - whipExtend) : (x + 158 + wave * 0.5);
+const tailTipY = state === "counter_spin" ? (y + 72) : (y + 38 + wave);
+const cp1X = state === "counter_spin" ? (x + 40) : (x + 155);
+const cp1Y = y + 126 + wave * 0.6;
+ctx.strokeStyle = "#06030a";
+ctx.lineWidth = 14.5;
 ctx.lineCap = "round";
 ctx.beginPath();
 ctx.moveTo(tailBaseX, tailBaseY);
@@ -1047,358 +1141,235 @@ ctx.beginPath();
 ctx.moveTo(tailBaseX, tailBaseY);
 ctx.quadraticCurveTo(cp1X, cp1Y, tailTipX, tailTipY);
 ctx.stroke();
-// 尾の紅蓮クラックライン
-ctx.strokeStyle = crimsonGlow;
-ctx.lineWidth = 2.2;
+// 尾の下側の控えめな鈍紫ライン
+ctx.strokeStyle = spineColor;
+ctx.lineWidth = 2.0;
 ctx.beginPath();
-ctx.moveTo(tailBaseX + 3, tailBaseY + 3);
-ctx.quadraticCurveTo(cp1X, cp1Y + 4, tailTipX, tailTipY + 1);
+ctx.moveTo(tailBaseX + 4, tailBaseY + 4);
+ctx.quadraticCurveTo(cp1X, cp1Y + 5, tailTipX, tailTipY + 2);
 ctx.stroke();
-// カウンター時の尾撃斬閃エフェクト
-if (state === "counter_spin" && midBoss.tailWhipProgress > 0.1) {
-ctx.strokeStyle = "rgba(244, 63, 94, 0.85)";
-ctx.lineWidth = 5;
-ctx.beginPath();
-ctx.arc(x + 65, y + 72, 95, Math.PI * 0.65, Math.PI * 1.45);
-ctx.stroke();
-}
-// 尾先の紅蓮ブレード
+// 尾先の鋭いブレード
 const tailDirAngle = Math.atan2(tailTipY - cp1Y, tailTipX - cp1X);
 ctx.save();
 ctx.translate(tailTipX, tailTipY);
 ctx.rotate(tailDirAngle);
-ctx.fillStyle = crimsonGlow;
-ctx.strokeStyle = "#09030f";
-ctx.lineWidth = 1.4;
+ctx.fillStyle = isHit ? "#ffffff" : "#261438";
+ctx.strokeStyle = hornColor;
+ctx.lineWidth = 1.2;
 ctx.beginPath();
-ctx.moveTo(20, 0);
-ctx.lineTo(-8, -9);
+ctx.moveTo(16, 0);
+ctx.lineTo(-8, -8);
 ctx.lineTo(-3, 0);
-ctx.lineTo(-8, 9);
+ctx.lineTo(-8, 8);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
 ctx.restore();
 ctx.restore();
-// 3. 胴体・胸部蛇腹・紅蓮の炎脈クラック（参考画像1）
-const bodyGrad = ctx.createLinearGradient(x + 32, y + 26, x + 130, y + 110);
+// 3. 胴体・首・胸部鱗
+const bodyGrad = ctx.createLinearGradient(x + 30, y + 25, x + 125, y + 105);
 bodyGrad.addColorStop(0, bodyMid);
 bodyGrad.addColorStop(1, bodyDark);
 ctx.fillStyle = bodyGrad;
-ctx.strokeStyle = "#06020b";
-ctx.lineWidth = 2.2;
+ctx.strokeStyle = "#06030a";
+ctx.lineWidth = 2;
 ctx.beginPath();
 ctx.moveTo(x + 42, y + 36);
-ctx.quadraticCurveTo(x + 78, y + 32, x + 120, y + 74);
-ctx.quadraticCurveTo(x + 132, y + 96, x + 106, y + 106);
-ctx.quadraticCurveTo(x + 68, y + 108, x + 46, y + 78);
+ctx.quadraticCurveTo(x + 76, y + 34, x + 116, y + 72);
+ctx.quadraticCurveTo(x + 128, y + 92, x + 104, y + 102);
+ctx.quadraticCurveTo(x + 68, y + 104, x + 46, y + 76);
 ctx.quadraticCurveTo(x + 32, y + 58, x + 42, y + 36);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
-// 胸部の重厚な蛇腹装甲（画像1のグレー紫腹甲）
-ctx.fillStyle = bellySteel;
+// 腹部の暗紫蛇腹プレート
+ctx.fillStyle = bellyColor;
 ctx.beginPath();
-ctx.moveTo(x + 42, y + 48);
-ctx.quadraticCurveTo(x + 56, y + 86, x + 96, y + 98);
-ctx.quadraticCurveTo(x + 74, y + 105, x + 48, y + 82);
-ctx.quadraticCurveTo(x + 35, y + 65, x + 42, y + 48);
+ctx.moveTo(x + 44, y + 48);
+ctx.quadraticCurveTo(x + 56, y + 84, x + 94, y + 96);
+ctx.quadraticCurveTo(x + 74, y + 102, x + 48, y + 80);
+ctx.quadraticCurveTo(x + 36, y + 64, x + 44, y + 48);
 ctx.closePath();
 ctx.fill();
-// 蛇腹の節ライン
-ctx.strokeStyle = "#180a26";
-ctx.lineWidth = 1.2;
-for (let s = 0; s < 5; s++) {
-const sy = y + 58 + s * 7.5;
-const sx = x + 42 + s * 4.5;
-ctx.beginPath();
-ctx.moveTo(sx, sy);
-ctx.quadraticCurveTo(sx + 10, sy + 4, sx + 22, sy + 1);
-ctx.stroke();
-}
-// 胸〜脇腹に走る深紅の炎脈クラック＆発光（参考画像1の最大の特徴）
-if (!isHit) {
-ctx.save();
-ctx.shadowColor = "#f43f5e";
-ctx.shadowBlur = 8;
-ctx.strokeStyle = crimsonBright;
-ctx.lineWidth = 1.8;
-ctx.beginPath();
-ctx.moveTo(x + 48, y + 52);
-ctx.lineTo(x + 56, y + 66);
-ctx.lineTo(x + 52, y + 76);
-ctx.lineTo(x + 68, y + 88);
-ctx.lineTo(x + 86, y + 94);
-ctx.moveTo(x + 56, y + 66);
-ctx.lineTo(x + 68, y + 68);
-ctx.lineTo(x + 78, y + 80);
-ctx.stroke();
-ctx.restore();
-}
-// 首元の封魔鎖と蒼い宝玉ペンダント（参考画像1）
-ctx.strokeStyle = "#1e293b";
-ctx.lineWidth = 2.4;
-ctx.beginPath();
-ctx.moveTo(x + 38, y + 42);
-ctx.quadraticCurveTo(x + 48, y + 52, x + 56, y + 44);
-ctx.stroke();
-ctx.fillStyle = cyanGem;
-ctx.strokeStyle = "#0f172a";
-ctx.lineWidth = 1;
-ctx.beginPath();
-ctx.arc(x + 45, y + 50, 4.2, 0, Math.PI * 2);
-ctx.fill();
-ctx.stroke();
-// 肩の紅蓮結晶スパイク群（参考画像1）
-ctx.fillStyle = crimsonGlow;
-ctx.strokeStyle = "#09030f";
-ctx.lineWidth = 1.2;
-const shoulderSpikes = [
-{ sx: x + 64, sy: y + 56, ang: -0.95, len: 18 },
-{ sx: x + 70, sy: y + 54, ang: -0.55, len: 21 },
-{ sx: x + 76, sy: y + 57, ang: -0.15, len: 17 }
-];
-for (const sp of shoulderSpikes) {
-ctx.save();
-ctx.translate(sp.sx, sp.sy);
-ctx.rotate(sp.ang);
-ctx.beginPath();
-ctx.moveTo(0, -sp.len);
-ctx.lineTo(4.5, 2);
-ctx.lineTo(-4.5, 2);
-ctx.closePath();
-ctx.fill();
-ctx.stroke();
-ctx.restore();
-}
-// 背中の紅紫スパイン
-ctx.fillStyle = crimsonGlow;
-const spinePositions = [
-{ sx: x + 66, sy: y + 40, ang: -0.9 },
-{ sx: x + 80, sy: y + 46, ang: -0.75 },
-{ sx: x + 94, sy: y + 54, ang: -0.6 },
-{ sx: x + 106, sy: y + 64, ang: -0.45 }
-];
+// 背中の背びれ棘（落ち着いたスレート紫）
+ctx.fillStyle = spineColor;
+const spinePositions = Array.of(
+{ sx: x + 64, sy: y + 40, ang: -0.9 },
+{ sx: x + 78, sy: y + 46, ang: -0.75 },
+{ sx: x + 92, sy: y + 54, ang: -0.6 },
+{ sx: x + 104, sy: y + 64, ang: -0.45 }
+);
 for (const sp of spinePositions) {
 ctx.save();
 ctx.translate(sp.sx, sp.sy);
 ctx.rotate(sp.ang);
 ctx.beginPath();
-ctx.moveTo(0, -11);
-ctx.lineTo(5, 2);
-ctx.lineTo(-4, 2);
+ctx.moveTo(0, -9);
+ctx.lineTo(4.5, 2);
+ctx.lineTo(-3.5, 2);
 ctx.closePath();
 ctx.fill();
 ctx.restore();
 }
-// 4. 鋭い紅蓮鉤爪を持つ前脚・後脚
-const isGrounded = (state === "grounded_charge" || state === "grounded_fire");
-const legOffset = isGrounded ? 10 : Math.sin(midBoss.wingPhase) * 4;
-// 前腕と3本の紅蓮鉤爪（参考画像1）
-ctx.fillStyle = scaleLight;
-ctx.strokeStyle = "#07020d";
+// 4. 鉤爪を持つ前脚・後脚
+const legSwing = Math.sin(midBoss.wingPhase) * 4;
+ctx.fillStyle = bodyDark;
+ctx.strokeStyle = "#06030a";
 ctx.lineWidth = 1.6;
 ctx.beginPath();
-ctx.moveTo(x + 56, y + 70);
-ctx.lineTo(x + 36, y + 86 + legOffset * 0.5);
-ctx.lineTo(x + 42, y + 95 + legOffset * 0.5);
-ctx.lineTo(x + 66, y + 78);
+ctx.moveTo(x + 54, y + 74);
+ctx.lineTo(x + 38, y + 88 + legSwing);
+ctx.lineTo(x + 26, y + 86 + legSwing);
+ctx.lineTo(x + 36, y + 96 + legSwing);
+ctx.lineTo(x + 62, y + 82);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
-// 3本の赤い鉤爪
-ctx.fillStyle = crimsonGlow;
-for (let c = 0; c < 3; c++) {
-const cxClaw = x + 36 - c * 3;
-const cyClaw = y + 87 + c * 4 + legOffset * 0.5;
 ctx.beginPath();
-ctx.moveTo(cxClaw, cyClaw);
-ctx.lineTo(cxClaw - 11, cyClaw + 4);
-ctx.lineTo(cxClaw - 2, cyClaw + 6);
-ctx.closePath();
-ctx.fill();
-}
-// 後脚
-ctx.fillStyle = bodyDark;
-ctx.beginPath();
-ctx.moveTo(x + 98, y + 90);
-ctx.lineTo(x + 86, y + 120 - legOffset * 0.3);
-ctx.lineTo(x + 68, y + 128 - legOffset * 0.3);
-ctx.lineTo(x + 82, y + 132 - legOffset * 0.3);
-ctx.lineTo(x + 110, y + 100);
+ctx.moveTo(x + 96, y + 88);
+ctx.lineTo(x + 86, y + 114 - legSwing);
+ctx.lineTo(x + 70, y + 120 - legSwing);
+ctx.lineTo(x + 82, y + 124 - legSwing);
+ctx.lineTo(x + 108, y + 98);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
-// 5. 頭部・4本の紅蓮角・咆哮する顎・蒼い瞳（参考画像1）
+// 5. 頭部・角・咆哮する顎
 ctx.save();
 const headX = x + 36;
 const headY = y + 36;
-const headTilt = (state === "grounded_charge" || state === "grounded_fire") ? -0.12 : 0.04;
+const isBreathing = state === "breath_charge" || state === "breath_fire" || state === "air_breath_charge" || state === "air_breath_fire";
+const headTilt = isBreathing ? -0.18 : 0.05;
 ctx.translate(headX, headY);
 ctx.rotate(headTilt);
-// 4本の紅蓮＋黒鋼の角
-ctx.fillStyle = crimsonGlow;
-ctx.strokeStyle = "#07020d";
-ctx.lineWidth = 1.2;
+// 後頭部の角（落ち着いた銀紫・骨色）
+ctx.fillStyle = hornColor;
 ctx.beginPath();
-ctx.moveTo(2, -7);
-ctx.lineTo(28, -26);
-ctx.lineTo(12, -5);
+ctx.moveTo(4, -6);
+ctx.lineTo(26, -21);
+ctx.lineTo(14, -4);
 ctx.closePath();
 ctx.fill();
-ctx.stroke();
+ctx.fillStyle = spineColor;
 ctx.beginPath();
-ctx.moveTo(7, -3);
-ctx.lineTo(26, -15);
-ctx.lineTo(13, 1);
+ctx.moveTo(8, -2);
+ctx.lineTo(24, -11);
+ctx.lineTo(14, 2);
 ctx.closePath();
 ctx.fill();
-ctx.stroke();
-// 額の角
-ctx.beginPath();
-ctx.moveTo(-10, -6);
-ctx.lineTo(-2, -20);
-ctx.lineTo(-4, -5);
-ctx.closePath();
-ctx.fill();
-// 上顎・鋭い鼻先
+// 上顎・頭蓋
 ctx.fillStyle = bodyMid;
-ctx.strokeStyle = "#07020d";
+ctx.strokeStyle = "#06030a";
 ctx.lineWidth = 1.8;
 ctx.beginPath();
 ctx.moveTo(10, -8);
-ctx.lineTo(-24, -4);
-ctx.lineTo(-28, 4);
+ctx.lineTo(-22, -4);
+ctx.lineTo(-26, 4);
 ctx.lineTo(8, 6);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
-// 鋭い牙（上顎）
-ctx.fillStyle = "#f8fafc";
-for (let tx = -22; tx <= -6; tx += 5) {
-ctx.beginPath();
-ctx.moveTo(tx, 4);
-ctx.lineTo(tx + 2, 9);
-ctx.lineTo(tx + 4, 4);
-ctx.closePath();
-ctx.fill();
-}
-// 下顎（火を噴くときは大きく開く）
-const jawOpen = (state === "grounded_fire") ? 0.54 : (state === "grounded_charge" ? 0.36 : 0.16);
+// 下顎
+const jawOpen = (state === "breath_fire" || state === "air_breath_fire")
+? 0.52
+: ((state === "breath_charge" || state === "air_breath_charge") ? 0.35 : 0.14);
 ctx.save();
 ctx.translate(4, 5);
 ctx.rotate(-jawOpen);
 ctx.fillStyle = bodyDark;
 ctx.beginPath();
 ctx.moveTo(0, 0);
-ctx.lineTo(-25, 2);
-ctx.lineTo(-21, 9);
-ctx.lineTo(4, 7);
+ctx.lineTo(-24, 2);
+ctx.lineTo(-20, 8);
+ctx.lineTo(4, 6);
 ctx.closePath();
 ctx.fill();
 ctx.stroke();
-// 紅蓮の頬ヒレ
-ctx.fillStyle = crimsonGlow;
-ctx.beginPath();
-ctx.moveTo(0, 4);
-ctx.lineTo(10, 13);
-ctx.lineTo(4, 3);
-ctx.closePath();
-ctx.fill();
 ctx.restore();
-// 口腔内の灼熱炎球（参考画像1の口元の火球）
-if (state === "grounded_charge" || state === "grounded_fire") {
-ctx.fillStyle = state === "grounded_fire" ? "#fef08a" : "#fb7185";
+// 口腔内の灼熱光
+if (isBreathing) {
+ctx.fillStyle = (state === "breath_fire" || state === "air_breath_fire") ? "#fde047" : "#ea580c";
 ctx.beginPath();
-ctx.arc(-16, 6, state === "grounded_fire" ? 9 : 6, 0, Math.PI * 2);
+ctx.arc(-14, 5, (state === "breath_fire" || state === "air_breath_fire") ? 8 : 5, 0, Math.PI * 2);
 ctx.fill();
 }
-// 蒼白く光る鋭い龍眼（参考画像1）
-ctx.fillStyle = cyanGem;
+// 鋭い深紅の瞳
+ctx.fillStyle = isBreathing ? "#f59e0b" : "#be123c";
 ctx.beginPath();
 ctx.moveTo(-8, -3);
-ctx.lineTo(-15, -1);
+ctx.lineTo(-14, -1);
 ctx.lineTo(-8, 1);
 ctx.closePath();
 ctx.fill();
 ctx.restore();
 // 6. 手前側の巨大翼
-drawDragonWingDetailed(x + 78, y + 54, 134, flapSin, false, isHit, state);
-// 撃破直前の紫紅雷光亀裂
+drawDragonWing(x + 76, y + 54, 128, flapSin, false, isHit, state);
+// 撃破直前の紫電亀裂
 if (isDying) {
-ctx.strokeStyle = "#f43f5e";
-ctx.lineWidth = 2.8;
+ctx.strokeStyle = "#c084fc";
+ctx.lineWidth = 2.2;
 ctx.beginPath();
 ctx.moveTo(x + 55, y + 40);
-ctx.lineTo(x + 88, y + 68);
-ctx.lineTo(x + 72, y + 98);
-ctx.moveTo(x + 98, y + 48);
+ctx.lineTo(x + 85, y + 68);
+ctx.lineTo(x + 72, y + 95);
+ctx.moveTo(x + 95, y + 48);
 ctx.lineTo(x + 68, y + 74);
 ctx.stroke();
 }
 ctx.restore();
-// 7. 地上火炎ブレス粒子の描画
+// 7. 翼の爆風エフェクト描画
+for (const wv of dragonWindWaves) {
+const ratio = Math.max(0, wv.life / wv.maxLife);
+ctx.save();
+ctx.strokeStyle = "rgba(226, 232, 240, " + (0.72 * ratio) + ")";
+ctx.lineWidth = 3.5;
+ctx.beginPath();
+ctx.arc(wv.x, wv.y, wv.radius, Math.PI * 0.65, Math.PI * 1.35);
+ctx.stroke();
+ctx.restore();
+}
+// 8. 尻尾で跳ね返された追尾カウンター斬撃の描画
+for (const rs of dragonReflectedSlashes) {
+ctx.save();
+ctx.translate(rs.x, rs.y);
+ctx.rotate(rs.angle);
+ctx.fillStyle = "rgba(168, 85, 247, 0.45)";
+ctx.beginPath();
+ctx.moveTo(13, 0);
+ctx.quadraticCurveTo(4, -17, -11, -18);
+ctx.quadraticCurveTo(0, 0, -11, 18);
+ctx.quadraticCurveTo(4, 17, 13, 0);
+ctx.closePath();
+ctx.fill();
+ctx.fillStyle = "#c084fc";
+ctx.beginPath();
+ctx.moveTo(10, 0);
+ctx.quadraticCurveTo(2, -13, -8, -14);
+ctx.quadraticCurveTo(1, 0, -8, 14);
+ctx.quadraticCurveTo(2, 13, 10, 0);
+ctx.closePath();
+ctx.fill();
+ctx.strokeStyle = "#ffffff";
+ctx.lineWidth = 1.6;
+ctx.beginPath();
+ctx.moveTo(-6, -11);
+ctx.quadraticCurveTo(4, 0, -6, 11);
+ctx.stroke();
+ctx.restore();
+}
+// 9. 火炎ブレス粒子の描画
 for (const f of dragonFlames) {
 const ratio = Math.max(0, f.life / f.maxLife);
 ctx.save();
 const grad = ctx.createRadialGradient(f.x, f.y, 1, f.x, f.y, f.size);
-grad.addColorStop(0.0, "rgba(255, 255, 224, " + (0.95 * ratio) + ")");
-grad.addColorStop(0.35, "rgba(244, 63, 94, " + (0.85 * ratio) + ")");
-grad.addColorStop(0.75, "rgba(190, 18, 60, " + (0.55 * ratio) + ")");
-grad.addColorStop(1.0, "rgba(76, 5, 25, 0)");
+grad.addColorStop(0.0, "rgba(255, 251, 235, " + (0.95 * ratio) + ")");
+grad.addColorStop(0.35, "rgba(234, 88, 12, " + (0.85 * ratio) + ")");
+grad.addColorStop(0.75, "rgba(185, 28, 28, " + (0.55 * ratio) + ")");
+grad.addColorStop(1.0, "rgba(59, 7, 100, 0)");
 ctx.fillStyle = grad;
 ctx.beginPath();
 ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2);
 ctx.fill();
-ctx.restore();
-}
-// 8. 尻尾で跳ね返された必中高速斬撃の描画（視認性の高い紅蓮・紫電の三日月斬撃）
-for (const cs of dragonCounterSlashes) {
-ctx.save();
-ctx.translate(cs.x, cs.y);
-ctx.rotate(cs.angle);
-// 外側の紅蓮オーラ
-ctx.fillStyle = "rgba(244, 63, 94, 0.45)";
-ctx.beginPath();
-ctx.moveTo(16, 0);
-ctx.quadraticCurveTo(4, -22, -16, -24);
-ctx.quadraticCurveTo(-2, 0, -16, 24);
-ctx.quadraticCurveTo(4, 22, 16, 0);
-ctx.closePath();
-ctx.fill();
-// 本体の紫紅斬撃刃
-ctx.fillStyle = "#e11d48";
-ctx.beginPath();
-ctx.moveTo(13, 0);
-ctx.quadraticCurveTo(2, -17, -12, -19);
-ctx.quadraticCurveTo(0, 0, -12, 19);
-ctx.quadraticCurveTo(2, 17, 13, 0);
-ctx.closePath();
-ctx.fill();
-// 中心の白銀ハイライト刃
-ctx.strokeStyle = "#ffffff";
-ctx.lineWidth = 2.2;
-ctx.beginPath();
-ctx.moveTo(-9, -15);
-ctx.quadraticCurveTo(5, 0, -9, 15);
-ctx.stroke();
-ctx.restore();
-}
-// 9. カウンター発動時の一瞬暗転演出
-if (midBoss.counterBlackout > 0) {
-const darkAlpha = Math.min(0.78, (midBoss.counterBlackout / 0.28) * 0.78);
-ctx.save();
-ctx.fillStyle = "rgba(5, 2, 12, " + darkAlpha + ")";
-ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-// 閃光スラッシュライン
-if (midBoss.counterOriginX !== undefined) {
-ctx.strokeStyle = "rgba(255, 255, 255, " + (darkAlpha * 1.1) + ")";
-ctx.lineWidth = 3;
-ctx.beginPath();
-ctx.moveTo(midBoss.counterOriginX - 45, midBoss.counterOriginY + 35);
-ctx.lineTo(midBoss.counterOriginX + 45, midBoss.counterOriginY - 35);
-ctx.stroke();
-}
 ctx.restore();
 }
 }
@@ -1847,15 +1818,17 @@ function drawMidBoss() {
 if (!midBoss || !midBoss.alive) {
 return;
 }
+// ------------------------------------------
 // STAGE 3：深淵の紫竜
+// ------------------------------------------
 if (midBoss.type === "dragon") {
 drawAbyssDragon();
 if (midBoss.state !== "dying") {
 const barW = 260;
 const barX = GAME_WIDTH / 2 - barW / 2;
-ctx.fillStyle = "#1e1b2e";
+ctx.fillStyle = "#181326";
 ctx.fillRect(barX, 14, barW, 11);
-ctx.fillStyle = "#be123c";
+ctx.fillStyle = "#7e22ce";
 ctx.fillRect(barX, 14, barW * (midBoss.hp / midBoss.maxHp), 11);
 ctx.strokeStyle = "#e8eeff";
 ctx.lineWidth = 1;
@@ -1869,7 +1842,9 @@ ctx.font = "14px monospace";
 }
 return;
 }
+// ------------------------------------------
 // STAGE 2：泥濘の鋼鉄巨兵
+// ------------------------------------------
 if (midBoss.type === "mech") {
 const isHit = midBoss.hitTimer > 0;
 if (midBoss.state === "entering" || midBoss.state === "stomp_lock") {
@@ -1912,7 +1887,9 @@ ctx.font = "14px monospace";
 }
 return;
 }
+// ------------------------------------------
 // STAGE 1：呪われた大樹
+// ------------------------------------------
 for (const r of rootAttacks) {
 const rcx = r.x + r.w / 2;
 if (r.phase === "warn") {
@@ -1983,4 +1960,165 @@ const w = midBoss.w;
 const h = midBoss.h;
 const cx = x + w / 2;
 const isHit = midBoss.hitTimer > 0;
+drawWrigglingBranch(x + 28, y + 6,  -1.85, 48, 8, 0.0, isHit, witherRatio);
+drawWrigglingBranch(x + 68, y + 8,  -0.75, 44, 7, 1.5, isHit, witherRatio);
+drawWrigglingBranch(x + 14, y + 52, -2.55, 62, 10, 0.8, isHit, witherRatio);
+drawWrigglingBranch(x + 18, y + 72,  2.85, 46, 7, 2.2, isHit, witherRatio);
+drawWrigglingBranch(x + w - 14, y + 48, -0.45, 60, 10, 1.2, isHit, witherRatio);
+drawWrigglingBranch(x + w - 16, y + 68,  0.25, 44, 7, 2.9, isHit, witherRatio);
+const trunkGrad = ctx.createLinearGradient(x, 0, x + w, 0);
+if (isHit) {
+trunkGrad.addColorStop(0, "#fef08a");
+trunkGrad.addColorStop(1, "#eab308");
+} else if (isDying) {
+trunkGrad.addColorStop(0, "#57534e");
+trunkGrad.addColorStop(1, "#292524");
+} else {
+trunkGrad.addColorStop(0, "#8c7f73");
+trunkGrad.addColorStop(0.45, "#685d54");
+trunkGrad.addColorStop(1, "#3f3832");
+}
+ctx.fillStyle = trunkGrad;
+ctx.strokeStyle = "#1c1917";
+ctx.lineWidth = 2.2;
+ctx.beginPath();
+ctx.moveTo(x + 16, y + 8);
+ctx.lineTo(x + w - 16, y + 8);
+ctx.lineTo(x + w - 10, y + h - 22);
+ctx.lineTo(x + w + 14, y + h);
+ctx.lineTo(x - 14, y + h);
+ctx.lineTo(x + 10, y + h - 22);
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+ctx.fillStyle = isHit ? "#eab308" : (isDying ? "#1c1917" : "#451a03");
+ctx.beginPath();
+ctx.ellipse(cx, y + 8, w / 2 - 16, 6.5, 0, 0, Math.PI * 2);
+ctx.fill();
+ctx.stroke();
+if (!isHit) {
+ctx.strokeStyle = "#78350f";
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.ellipse(cx, y + 8, w / 2 - 23, 4, 0, 0, Math.PI * 2);
+ctx.stroke();
+ctx.beginPath();
+ctx.ellipse(cx, y + 8, w / 2 - 30, 2, 0, 0, Math.PI * 2);
+ctx.stroke();
+}
+ctx.strokeStyle = "#1c1917";
+ctx.lineWidth = 1.5;
+const barkLines = Array.of(22, 33, 63, 74);
+for (const bx of barkLines) {
+ctx.beginPath();
+ctx.moveTo(x + bx, y + 14);
+ctx.lineTo(x + bx + (bx < 48 ? -3 : 3), y + 48);
+ctx.lineTo(x + bx + (bx < 48 ? -5 : 5), y + h - 4);
+ctx.stroke();
+}
+if (!isHit && witherRatio < 0.6) {
+ctx.fillStyle = "#365314";
+ctx.beginPath();
+ctx.arc(x + 20, y + 26, 8, 0, Math.PI * 2);
+ctx.arc(x + 28, y + 29, 6, 0, Math.PI * 2);
+ctx.arc(x + w - 18, y + h - 18, 9, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#65a30d";
+ctx.beginPath();
+ctx.arc(x + 22, y + 25, 4, 0, Math.PI * 2);
+ctx.arc(x + w - 19, y + h - 19, 4.5, 0, Math.PI * 2);
+ctx.fill();
+}
+ctx.strokeStyle = "#1c1917";
+ctx.lineWidth = 1.5;
+for (let rx = x + 16; rx <= x + w - 16; rx += 8) {
+ctx.beginPath();
+ctx.moveTo(rx, y + 76);
+ctx.lineTo(rx + (rx - cx) * 0.28, y + h);
+ctx.stroke();
+}
+ctx.strokeStyle = "#1c1917";
+ctx.lineWidth = 2.8;
+ctx.beginPath();
+ctx.moveTo(cx - 24, y + 32);
+ctx.lineTo(cx - 4, y + 43);
+ctx.lineTo(cx + 4, y + 43);
+ctx.lineTo(cx + 24, y + 32);
+ctx.stroke();
+ctx.lineWidth = 1.2;
+ctx.beginPath();
+ctx.moveTo(cx - 3, y + 31);
+ctx.lineTo(cx - 3, y + 41);
+ctx.moveTo(cx + 3, y + 31);
+ctx.lineTo(cx + 3, y + 41);
+ctx.stroke();
+const eyeOffsets = Array.of(-14, 14);
+for (const eyeOffset of eyeOffsets) {
+const ex = cx + eyeOffset;
+const ey = y + 48;
+ctx.fillStyle = "#1c1917";
+ctx.beginPath();
+ctx.arc(ex, ey, 9.5, 0, Math.PI * 2);
+ctx.fill();
+if (!isDying) {
+ctx.fillStyle = "rgba(239, 68, 68, 0.35)";
+ctx.beginPath();
+ctx.arc(ex, ey, 11, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#ef4444";
+ctx.beginPath();
+ctx.arc(ex, ey, 6.5, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = "#fef08a";
+ctx.beginPath();
+ctx.arc(ex, ey, 2.5, 0, Math.PI * 2);
+ctx.fill();
+}
+}
+ctx.fillStyle = "#0c0a09";
+ctx.beginPath();
+ctx.moveTo(cx - 20, y + 70);
+ctx.quadraticCurveTo(cx, y + 56, cx + 20, y + 70);
+ctx.quadraticCurveTo(cx, y + 74, cx - 20, y + 70);
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+const fangColor = isDying ? "#78716c" : "#e7e5e4";
+ctx.fillStyle = fangColor;
+const upperFangs = Array.of(-12, -4, 4, 12);
+for (const fx of upperFangs) {
+ctx.beginPath();
+ctx.moveTo(cx + fx - 2.5, y + 63);
+ctx.lineTo(cx + fx + 2.5, y + 63);
+ctx.lineTo(cx + fx, y + 68);
+ctx.closePath();
+ctx.fill();
+}
+const lowerFangs = Array.of(-8, 0, 8);
+for (const fx of lowerFangs) {
+ctx.beginPath();
+ctx.moveTo(cx + fx - 2, y + 71);
+ctx.lineTo(cx + fx + 2, y + 71);
+ctx.lineTo(cx + fx, y + 66.5);
+ctx.closePath();
+ctx.fill();
+}
+ctx.restore();
+if (!isDying) {
+const barW = 240;
+const barX = GAME_WIDTH / 2 - barW / 2;
+ctx.fillStyle = "#1e293b";
+ctx.fillRect(barX, 14, barW, 11);
+ctx.fillStyle = "#84cc16";
+ctx.fillRect(barX, 14, barW * (midBoss.hp / midBoss.maxHp), 11);
+ctx.strokeStyle = "#e8eeff";
+ctx.lineWidth = 1;
+ctx.strokeRect(barX, 14, barW, 11);
+ctx.fillStyle = "#e8eeff";
+ctx.font = "bold 12px sans-serif";
+ctx.textAlign = "center";
+ctx.fillText(midBoss.name, GAME_WIDTH / 2, 37);
+ctx.textAlign = "left";
+ctx.font = "14px monospace";
+}
 }
