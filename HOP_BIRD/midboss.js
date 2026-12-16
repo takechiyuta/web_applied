@@ -433,7 +433,7 @@ midBoss.breathAngle += (desiredAngle - midBoss.breathAngle) * 2.2 * dt;
 for (let i = 0; i < 2; i++) {
 const spread = (Math.random() - 0.5) * 0.2;
 const ang = midBoss.breathAngle + spread;
-const spd = 380 + Math.random() * 90;
+const spd = 800 + Math.random() * 90;
 dragonFlames.push({
 x: mouthX,
 y: mouthY,
@@ -541,9 +541,9 @@ const ang = Math.atan2(pcy - startY, pcx - startX);
 dragonReflectedSlashes.push({
 x: startX,
 y: startY,
-vx: Math.cos(ang) * 430,
-vy: Math.sin(ang) * 430,
-speed: 430,
+vx: Math.cos(ang) * 800,
+vy: Math.sin(ang) * 800,
+speed: 800,
 angle: ang,
 life: 2.2,
 alive: true
