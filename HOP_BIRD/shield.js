@@ -1,13 +1,15 @@
-// 右クリック大攻撃（近接大ダメージ10・外すと剣が地面に埋まる）＆ 旧盾の互換処理
+// 右クリック大攻撃（近接大ダメージ10・ドラゴン爪パリィ・外すと剣が地面に埋まる）＆ 旧盾の互換処理
 
 const HEAVY_ATTACK_DAMAGE = 10;
 const HEAVY_ATTACK_RANGE_W = 68;
 const HEAVY_ATTACK_RANGE_H = 74;
 
 let heavySlashEffectTimer = 0;
+let heavyParryDoneThisSwing = false;
 
 function resetShield() {
   heavySlashEffectTimer = 0;
+  heavyParryDoneThisSwing = false;
 }
 
 // 既存の midboss.js / boss.js が呼んでもエラーにならないためのダミー矩形（当たり判定なし）
@@ -18,6 +20,30 @@ function shieldRect() {
 function updateShield(dt) {
   if (heavySlashEffectTimer > 0) {
     heavySlashEffectTimer = Math.max(0, heavySlashEffectTimer - dt);
+  }
+
+  if (player.heavyState === "none") {
+    heavyParryDoneThisSwing = false;
+    return;
+  }
+
+  // 右クリック大攻撃中（振りかぶり〜振り下ろし中）にドラゴンの爪と重なれば即パリィ判定を行う
+  if (
+    !heavyParryDoneThisSwing &&
+    (player.heavyState === "windup" || player.heavyState === "slam") &&
+    typeof tryParryDragonClaw === "function"
+  ) {
+    const hitBox = getHeavyAttackRect();
+    if (tryParryDragonClaw(hitBox)) {
+      heavyParryDoneThisSwing = true;
+      heavySlashEffectTimer = 0.22;
+      player.heavyState = "none";
+      player.heavyTimer = 0;
+      player.heavyHitDone = true;
+      if (typeof playDragonParrySe === "function") {
+        // tryParryDragonClaw内でも鳴るが念のため確実に即時斬撃エフェクトを出す
+      }
+    }
   }
 }
 
@@ -43,6 +69,14 @@ function executeHeavySlamHit() {
   heavySlashEffectTimer = 0.22;
   const hitBox = getHeavyAttackRect();
   let hitCount = 0;
+
+  // 0. ドラゴン爪パリィ判定（slamの瞬間に重なった場合も成立させる）
+  if (!heavyParryDoneThisSwing && typeof tryParryDragonClaw === "function") {
+    if (tryParryDragonClaw(hitBox)) {
+      heavyParryDoneThisSwing = true;
+      return true;
+    }
+  }
 
   // 1. 通常敵（即撃破）
   for (const enemy of enemies) {
@@ -71,7 +105,7 @@ function executeHeavySlamHit() {
     if (!isEntering) {
       const rects = midBoss.type === "mech" && typeof getMechFootRects === "function"
         ? getMechFootRects()
-        : [{ x: midBoss.x + 12, y: midBoss.y + 12, w: midBoss.w - 24, h: midBoss.h - 20 }];
+        : Array.of({ x: midBoss.x + 12, y: midBoss.y + 12, w: midBoss.w - 24, h: midBoss.h - 20 });
 
       for (const r of rects) {
         if (aabb(hitBox, r)) {
@@ -84,6 +118,16 @@ function executeHeavySlamHit() {
       }
     }
   }
+    // 3.5 ステージ4専用中ボス（10ダメージ）
+  if (typeof stage4MidBoss !== "undefined" && stage4MidBoss && stage4MidBoss.alive && stage4MidBoss.state !== "dying" && stage4MidBoss.state !== "entering") {
+    if (aabb(hitBox, stage4MidBoss)) {
+      if (typeof damageStage4MidBoss === "function") {
+        damageStage4MidBoss(HEAVY_ATTACK_DAMAGE, stage4MidBoss.x + stage4MidBoss.w / 2);
+      }
+      hitCount += 1;
+    }
+  }
+
 
   // 4. 創造神ボス（10ダメージ）
   if (typeof boss !== "undefined" && boss && boss.alive && boss.state === "battle") {
