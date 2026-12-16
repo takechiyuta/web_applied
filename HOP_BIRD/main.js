@@ -622,21 +622,18 @@ updateBars(dt);
 collideWithBars();
 updateBullets(dt);
 collideBullets();
-updateChasers(dt);
-collideWithChasers(prevBottom);
-updateMidBoss(dt);
-collideWithMidBoss(prevBottom);
+  updateChasers(dt);
+  collideWithChasers(prevBottom);
   updateMidBoss(dt);
   collideWithMidBoss(prevBottom);
-  // ↓ この2つのブロックをすぐ下に追加
   if (typeof updateStage4MidBoss === "function") {
     updateStage4MidBoss(dt);
   }
   if (typeof collideWithStage4MidBoss === "function") {
     collideWithStage4MidBoss(prevBottom);
   }
+  updateBoss(dt);
 
-updateBoss(dt);
 collideWithBoss(prevBottom);
 updateEffects(dt);
 if (isAdminMode) {
@@ -1280,12 +1277,16 @@ drawScreenFadeOverlay();
 ctx.restore();
 return;
 }
-drawStage();
-drawBars();
-drawEnemies();
-drawChasers();
-drawMidBoss();
-drawBoss();
+  drawStage();
+  drawBars();
+  drawEnemies();
+  drawChasers();
+  drawMidBoss();
+  if (typeof drawStage4MidBoss === "function") {
+    drawStage4MidBoss();
+  }
+  drawBoss();
+
 drawPlayer();
 drawShield();
 drawBullets();
