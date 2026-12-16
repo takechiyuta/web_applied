@@ -1,4 +1,4 @@
-// サウンド：ステージごとのBGM・前座からのクロスフェード・効果音（SE・大攻撃SE）・マスター音量管理
+// サウンド：ステージごとのBGM・前座からのクロスフェード・効果音（SE・大攻撃SE・ドラゴンカウンターSE）・マスター音量管理
 
 let currentBgmKey = "";
 let fadeIntervalId = null;
@@ -6,7 +6,6 @@ let stage1MainStarted = false;
 let stage1CrossfadeTimerId = null;
 let stage1OverlapTimerId = null;
 
-// Web Audio API コンテキスト（大攻撃SE合成用）
 let seAudioCtx = null;
 
 function ensureSeAudioCtx() {
@@ -22,7 +21,6 @@ function ensureSeAudioCtx() {
   return seAudioCtx;
 }
 
-// 保存された音量を読み込み（初期値 0.7）
 let masterVolume = (() => {
   const saved = localStorage.getItem("hopbird_volume");
   return saved !== null ? Math.max(0, Math.min(1, parseFloat(saved))) : 0.7;
@@ -56,9 +54,6 @@ const ALL_BGM_AUDIOS = Array.of(
   finalStageAudio
 );
 
-// ==========================================
-// 外部MP3効果音（SE）
-// ==========================================
 // 1. 選択肢決定SE（sentakusi_SE.mp3）
 const selectSeAudio = new Audio("sentakusi_SE.mp3");
 const SELECT_SE_VOLUME_RATE = 1.0;
@@ -88,9 +83,7 @@ function playMechDropSe() {
   mechDropSeAudio.play().catch(() => {});
 }
 
-// ==========================================
-// 合成SE（右クリック大攻撃の振り下ろしのみ）
-// ==========================================
+// 3. 右クリック大攻撃の振り下ろしSE
 function playHeavySlamSe() {
   if (masterVolume <= 0) {
     return;
@@ -169,11 +162,58 @@ function playHeavySlamSe() {
   noise.stop(now + 0.42);
 }
 
+// 4. ドラゴンカウンター発動時の鋭い「キュインッ」SE
+function playDragonCounterSe() {
+  if (masterVolume <= 0) {
+    return;
+  }
+  const ctx = ensureSeAudioCtx();
+  if (!ctx) {
+    return;
+  }
+
+  const now = ctx.currentTime;
+  const volScale = masterVolume / 0.7;
+
+  // 高音スイープ（キュインッの主音）
+  const osc1 = ctx.createOscillator();
+  const gain1 = ctx.createGain();
+  osc1.type = "sine";
+  osc1.frequency.setValueAtTime(920, now);
+  osc1.frequency.exponentialRampToValueAtTime(2950, now + 0.11);
+  osc1.frequency.exponentialRampToValueAtTime(2150, now + 0.34);
+
+  gain1.gain.setValueAtTime(0.0001, now);
+  gain1.gain.linearRampToValueAtTime(0.32 * volScale, now + 0.025);
+  gain1.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+
+  osc1.connect(gain1);
+  gain1.connect(ctx.destination);
+  osc1.start(now);
+  osc1.stop(now + 0.38);
+
+  // 倍音シャイン（金属的なきらめき）
+  const osc2 = ctx.createOscillator();
+  const gain2 = ctx.createGain();
+  osc2.type = "triangle";
+  osc2.frequency.setValueAtTime(1840, now + 0.02);
+  osc2.frequency.exponentialRampToValueAtTime(4200, now + 0.14);
+  osc2.frequency.exponentialRampToValueAtTime(3200, now + 0.32);
+
+  gain2.gain.setValueAtTime(0.0001, now + 0.02);
+  gain2.gain.linearRampToValueAtTime(0.22 * volScale, now + 0.05);
+  gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+
+  osc2.connect(gain2);
+  gain2.connect(ctx.destination);
+  osc2.start(now + 0.02);
+  osc2.stop(now + 0.35);
+}
+
 function stopAllSe() {
   mechDropSeAudio.pause();
   mechDropSeAudio.currentTime = 0;
 }
-// ==========================================
 
 function clearStage1CrossfadeTimers() {
   if (stage1CrossfadeTimerId !== null) {
@@ -310,47 +350,42 @@ function fadeOutBgm(durationMs = 340) {
 function getAudioForKey(key) {
   if (key === "title_menu") return titleBgmAudio;
   if (key === "stage0_zenza") return stage1ZenzaAudio;
-  if (key === "stage0_main") return stage1Audio;
-  if (key === "stage1") return stage2Audio;
-  if (key === "stage4") return finalStageAudio;
-  return null;
+if (key === "stage0_main") return stage1Audio;
+if (key === "stage1") return stage2Audio;
+if (key === "stage4") return finalStageAudio;
+return null;
 }
-
 function updateBgm(state, stageIdx) {
-  if (state === "loading" || fadeIntervalId !== null) {
-    return;
-  }
-
-  let nextKey = "";
-  if (state === "title" || state === "save_select" || state === "option" || state === "map") {
-    nextKey = "title_menu";
-  } else if (state === "play" || state === "clear" || state === "pause") {
-    if (stageIdx === 0) {
-      const isMidBossOut = (typeof midBossSpawned !== "undefined" && midBossSpawned) || stage1MainStarted;
-      nextKey = isMidBossOut ? "stage0_main" : "stage0_zenza";
-    } else {
-      nextKey = "stage" + stageIdx;
-    }
-  } else {
-    if (currentBgmKey !== "") {
-      stopBgm();
-    }
-    return;
-  }
-
-  if (nextKey === currentBgmKey) {
-    const targetAudio = getAudioForKey(nextKey);
-    if (targetAudio && targetAudio.paused && stage1CrossfadeTimerId === null) {
-      targetAudio.volume = masterVolume;
-      targetAudio.play().catch(() => {});
-    }
-    return;
-  }
-
-  stopBgm();
-  currentBgmKey = nextKey;
-
-  const nextAudio = getAudioForKey(nextKey);
+if (state === "loading" || fadeIntervalId !== null) {
+return;
+}
+let nextKey = "";
+if (state === "title" || state === "save_select" || state === "option" || state === "map") {
+nextKey = "title_menu";
+} else if (state === "play" || state === "clear" || state === "pause") {
+if (stageIdx === 0) {
+const isMidBossOut = (typeof midBossSpawned !== "undefined" && midBossSpawned) || stage1MainStarted;
+nextKey = isMidBossOut ? "stage0_main" : "stage0_zenza";
+} else {
+nextKey = "stage" + stageIdx;
+}
+} else {
+if (currentBgmKey !== "") {
+stopBgm();
+}
+return;
+}
+if (nextKey === currentBgmKey) {
+const targetAudio = getAudioForKey(nextKey);
+if (targetAudio && targetAudio.paused && stage1CrossfadeTimerId === null) {
+targetAudio.volume = masterVolume;
+targetAudio.play().catch(() => {});
+}
+return;
+}
+stopBgm();
+currentBgmKey = nextKey;
+const nextAudio = getAudioForKey(nextKey);
 if (nextAudio) {
 nextAudio.volume = masterVolume;
 nextAudio.currentTime = 0;

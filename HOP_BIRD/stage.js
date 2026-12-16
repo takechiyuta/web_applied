@@ -25,6 +25,105 @@ function resizeCanvas() {
 
 const floor = { x: 0, y: 320, w: 640, h: 40 };
 
+// ==========================================
+// ステージ3専用：中世ゴシック建築描画ヘルパー
+// ==========================================
+function drawGothicSpire(cx, baseY, w, h, roofH, roofColor, stoneLight, stoneShadow) {
+  const wallTopY = baseY - h;
+  const peakY = wallTopY - roofH;
+
+  // 石造りの塔身（左右で明暗を分けた立体表現）
+  ctx.fillStyle = stoneLight;
+  ctx.fillRect(cx - w / 2, wallTopY, w * 0.62, h);
+  ctx.fillStyle = stoneShadow;
+  ctx.fillRect(cx - w / 2 + w * 0.62, wallTopY, w * 0.38, h);
+
+  ctx.strokeStyle = "#3f382e";
+  ctx.lineWidth = 0.9;
+  ctx.strokeRect(cx - w / 2, wallTopY, w, h);
+
+  // コーニス（水平の帯装飾）
+  ctx.fillStyle = "#efe9dc";
+  ctx.fillRect(cx - w / 2 - 1.5, wallTopY - 1, w + 3, 2.5);
+  if (h > 45) {
+    ctx.fillRect(cx - w / 2 - 1, wallTopY + h * 0.45, w + 2, 2);
+  }
+
+  // 尖塔屋根（急勾配のピラミッド型）
+  ctx.fillStyle = roofColor;
+  ctx.beginPath();
+  ctx.moveTo(cx, peakY);
+  ctx.lineTo(cx + w / 2 + 2, wallTopY);
+  ctx.lineTo(cx - w / 2 - 2, wallTopY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 屋根の右側陰影
+  ctx.fillStyle = "rgba(15, 18, 24, 0.35)";
+  ctx.beginPath();
+  ctx.moveTo(cx, peakY);
+  ctx.lineTo(cx + w / 2 + 2, wallTopY);
+  ctx.lineTo(cx + 1, wallTopY);
+  ctx.closePath();
+  ctx.fill();
+
+  // 塔頂の十字架・フィニアル装飾
+  ctx.strokeStyle = "#574d40";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx, peakY);
+  ctx.lineTo(cx, peakY - 7);
+  ctx.moveTo(cx - 2.5, peakY - 4.5);
+  ctx.lineTo(cx + 2.5, peakY - 4.5);
+  ctx.stroke();
+
+  // 縦長の尖頭アーチ窓（ランセット窓）
+  if (w >= 12 && h >= 28) {
+    const winW = Math.max(3, Math.floor(w * 0.24));
+    const winH = Math.min(14, Math.floor(h * 0.26));
+    const wx = cx - winW / 2;
+    const wy = wallTopY + 8;
+    ctx.fillStyle = "#29241e";
+    ctx.fillRect(wx, wy, winW, winH);
+    ctx.beginPath();
+    ctx.arc(cx, wy, winW / 2, Math.PI, 0);
+    ctx.fill();
+  }
+}
+
+function drawFlyingButtress(x1, y1, x2, y2, thickness, stoneLight, stoneShadow) {
+  ctx.save();
+  const ctrlX = (x1 + x2) * 0.5;
+  const ctrlY = Math.min(y1, y2) - 10;
+
+  // 飛梁の影層
+  ctx.strokeStyle = stoneShadow;
+  ctx.lineWidth = thickness + 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1 + 2);
+  ctx.quadraticCurveTo(ctrlX, ctrlY + 2, x2, y2 + 2);
+  ctx.stroke();
+
+  // 飛梁の白亜石材本体
+  ctx.strokeStyle = stoneLight;
+  ctx.lineWidth = thickness;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.quadraticCurveTo(ctrlX, ctrlY, x2, y2);
+  ctx.stroke();
+
+  // 上縁ハイライト
+  ctx.strokeStyle = "#f5f0e6";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1 - thickness * 0.45);
+  ctx.quadraticCurveTo(ctrlX, ctrlY - thickness * 0.45, x2, y2 - thickness * 0.45);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawStage() {
   const stageIdx = (typeof selectedStage !== "undefined") ? selectedStage : 0;
 
@@ -195,131 +294,246 @@ function drawStage() {
 
   } else if (stageIdx === 2) {
     // ==========================================
-    // STAGE 3: 煤煙と鉄骨の退廃スラム街
+    // STAGE 3: 白亜のゴシック王都・大聖堂（参考画像1・2・3の建築様式）
     // ==========================================
+    // 1. 黄昏の薄緑〜黄金空グラデーション（添付画像の空色）
     const sky = ctx.createLinearGradient(0, 0, 0, floor.y);
-    sky.addColorStop(0, "#090b0e");
-    sky.addColorStop(1, "#181c22");
+    sky.addColorStop(0.0, "#758980");
+    sky.addColorStop(0.42, "#b5c2b4");
+    sky.addColorStop(0.78, "#e6d2a8");
+    sky.addColorStop(1.0, "#f5e3b3");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-    // 背後の巨大煙突と鉄塔
-    ctx.fillStyle = "#12151a";
-    ctx.fillRect(475, 15, 36, 305);
-    ctx.fillRect(535, 45, 28, 275);
+    // 大聖堂背後から差し込む柔らかな黄金の陽光
+    const sunGlow = ctx.createRadialGradient(340, 105, 12, 340, 105, 250);
+    sunGlow.addColorStop(0.0, "rgba(255, 251, 235, 0.85)");
+    sunGlow.addColorStop(0.45, "rgba(253, 224, 71, 0.35)");
+    sunGlow.addColorStop(1.0, "rgba(253, 224, 71, 0)");
+    ctx.fillStyle = sunGlow;
+    ctx.fillRect(0, 0, GAME_WIDTH, floor.y);
 
-    const shacks = Array.of(
-      { x: 8,   y: 145, w: 122, h: 175, wall: "#1c1f24", roof: "#2c251d" },
-      { x: 118, y: 182, w: 112, h: 138, wall: "#23262c", roof: "#36281e" },
-      { x: 245, y: 115, w: 134, h: 205, wall: "#17191d", roof: "#292d24" },
-      { x: 368, y: 170, w: 115, h: 150, wall: "#1f2228", roof: "#38291d" },
-      { x: 498, y: 152, w: 135, h: 168, wall: "#16181c", roof: "#2b2927" }
-    );
-    for (const s of shacks) {
-      ctx.fillStyle = s.wall;
-      ctx.fillRect(s.x, s.y, s.w, s.h);
-      ctx.strokeStyle = "#0b0c0e";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(s.x, s.y, s.w, s.h);
-
-      ctx.fillStyle = s.roof;
-      ctx.fillRect(s.x - 5, s.y - 5, s.w + 10, 8);
-
-      // 鉄格子付きの暗い窓と微かなランタンの灯り
-      ctx.fillStyle = "#0c0e11";
-      ctx.fillRect(s.x + 14, s.y + 34, 22, 18);
-      ctx.fillStyle = "rgba(217, 119, 6, 0.45)";
-      ctx.fillRect(s.x + s.w - 34, s.y + 32, 16, 20);
+    // 2. 最遠景の王都スカイライン（霞む無数の尖塔群）
+    ctx.fillStyle = "rgba(138, 134, 122, 0.45)";
+    const farSilhouettes = [
+      { x: 25, w: 28, h: 175 }, { x: 68, w: 34, h: 205 }, { x: 118, w: 24, h: 165 },
+      { x: 485, w: 30, h: 185 }, { x: 525, w: 38, h: 215 }, { x: 575, w: 28, h: 175 }
+    ];
+    for (const fs of farSilhouettes) {
+      ctx.fillRect(fs.x, floor.y - fs.h, fs.w, fs.h);
+      ctx.beginPath();
+      ctx.moveTo(fs.x + fs.w / 2, floor.y - fs.h - 26);
+      ctx.lineTo(fs.x + fs.w + 2, floor.y - fs.h);
+      ctx.lineTo(fs.x - 2, floor.y - fs.h);
+      ctx.closePath();
+      ctx.fill();
     }
 
-    // 垂れ下がる重厚な鎖・ケーブル
-    ctx.strokeStyle = "#07080a";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(0, 92);
-    ctx.quadraticCurveTo(220, 148, 450, 82);
-    ctx.moveTo(180, 118);
-    ctx.quadraticCurveTo(400, 168, 640, 108);
-    ctx.stroke();
-
-    // 地面：泥と錆びた鉄板
-    ctx.fillStyle = "#121316";
-    ctx.fillRect(floor.x, floor.y, floor.w, floor.h);
-    ctx.fillStyle = "#292524";
-    ctx.fillRect(floor.x, floor.y, floor.w, 5);
-
-  } else if (stageIdx === 3) {
-    // ==========================================
-    // STAGE 4: 雷雲と黒曜の蒼白い巨塔都市
-    // ==========================================
-    const sky = ctx.createLinearGradient(0, 0, 0, floor.y);
-    sky.addColorStop(0, "#060b14");
-    sky.addColorStop(0.55, "#0d1b2a");
-    sky.addColorStop(1, "#16283d");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-
-    // 中央の巨大モノリス塔
-    ctx.fillStyle = "#0b1320";
-    ctx.fillRect(130, 28, 380, 292);
-    ctx.strokeStyle = "#1e3a5f";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(130, 28, 380, 292);
-
-    ctx.fillStyle = "#050911";
-    ctx.fillRect(255, 160, 130, 160);
-
-    // 魔導機関の蒼白いリング紋章
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(320, 118, 26, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(320, 118, 18, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const towers = Array.of(
-      { x: 12,  y: 65,  w: 110, h: 255 },
-      { x: 162, y: 85,  w: 92,  h: 235 },
-      { x: 408, y: 95,  w: 92,  h: 225 },
-      { x: 522, y: 60,  w: 108, h: 260 }
-    );
-    for (const t of towers) {
-      ctx.fillStyle = "#070c14";
-      ctx.fillRect(t.x, t.y, t.w, t.h);
-      ctx.strokeStyle = "#17253b";
-      ctx.strokeRect(t.x, t.y, t.w, t.h);
-
-      ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
-      for (let wy = t.y + 22; wy < 290; wy += 26) {
-        ctx.fillRect(t.x + 18, wy, 6, 10);
-        ctx.fillRect(t.x + t.w - 24, wy + 8, 6, 10);
-      }
-    }
-
-    // 地面：黒曜石の床と蒼い魔導ライン
-    ctx.fillStyle = "#05080f";
-    ctx.fillRect(floor.x, floor.y, floor.w, floor.h);
-    ctx.fillStyle = "#0284c7";
-    ctx.fillRect(floor.x, floor.y, floor.w, 3);
-
-  } else {
-    // ==========================================
-    // STAGE 5: 荘厳なる天上の門・創造神の神殿
-    // ==========================================
-    const heaven = ctx.createLinearGradient(0, 0, 0, floor.y);
-    heaven.addColorStop(0, "#1c1917");
-    heaven.addColorStop(0.35, "#422006");
-    heaven.addColorStop(0.75, "#a16207");
-    heaven.addColorStop(1, "#fef08a");
-    ctx.fillStyle = heaven;
-    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-
-    // 後光の放射
-    const halo = ctx.createRadialGradient(320, 115, 10, 320, 115, 220);
-    halo.addColorStop(0, "rgba(255, 255, 255, 0.85)");
+    const stoneLight = "#dcd4c4";
+    const stoneMid = "#bfb5a2";
+    const stoneShadow = "#8c8271";
+    const roofSlate = "#3b3e45";
+const roofGold = "#8a6d3b";
+// 3. 中央の壮麗なゴシック主聖堂ファサード（添付画像1・3の正面大聖堂）
+const cathX = 225;
+const cathW = 190;
+const cathTopY = 82;
+// 主聖堂の翼廊・身廊ボディ
+ctx.fillStyle = stoneLight;
+ctx.strokeStyle = "#4a4236";
+ctx.lineWidth = 1.1;
+ctx.fillRect(cathX, cathTopY, cathW, floor.y - cathTopY);
+ctx.strokeRect(cathX, cathTopY, cathW, floor.y - cathTopY);
+// 右側面に落ちる建築陰影
+ctx.fillStyle = stoneMid;
+ctx.fillRect(cathX + cathW * 0.65, cathTopY, cathW * 0.35, floor.y - cathTopY);
+// 主聖堂中央の巨大な三角破風（ペディメント）と主尖塔
+ctx.fillStyle = stoneLight;
+ctx.beginPath();
+ctx.moveTo(320, 26);
+ctx.lineTo(372, cathTopY);
+ctx.lineTo(268, cathTopY);
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+// 主尖塔の屋根（濃灰色スレート＋黄金縁）
+ctx.fillStyle = roofSlate;
+ctx.beginPath();
+ctx.moveTo(320, 8);
+ctx.lineTo(334, 42);
+ctx.lineTo(306, 42);
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+// 聖堂正面の精巧な薔薇窓（ローズウィンドウ）
+const roseX = 320;
+const roseY = 108;
+ctx.fillStyle = "#2b2620";
+ctx.beginPath();
+ctx.arc(roseX, roseY, 17, 0, Math.PI * 2);
+ctx.fill();
+ctx.strokeStyle = "#f5f0e6";
+ctx.lineWidth = 1.4;
+ctx.stroke();
+ctx.strokeStyle = "#bfb5a2";
+ctx.lineWidth = 0.8;
+ctx.beginPath();
+ctx.arc(roseX, roseY, 10, 0, Math.PI * 2);
+ctx.stroke();
+for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+ctx.beginPath();
+ctx.moveTo(roseX, roseY);
+ctx.lineTo(roseX + Math.cos(a) * 16, roseY + Math.sin(a) * 16);
+ctx.stroke();
+}
+// 薔薇窓の左右に並ぶ連続ゴシック盲アーチ列柱
+ctx.fillStyle = "#3a342b";
+for (let ax = cathX + 12; ax <= cathX + cathW - 18; ax += 12) {
+if (Math.abs(ax - roseX) < 22) continue;
+ctx.fillRect(ax, 95, 5, 22);
+ctx.beginPath();
+ctx.arc(ax + 2.5, 95, 2.5, Math.PI, 0);
+ctx.fill();
+}
+// 主聖堂を挟む4本の双子尖塔
+drawGothicSpire(244, floor.y, 24, 215, 42, roofSlate, stoneLight, stoneShadow);
+drawGothicSpire(272, floor.y, 20, 232, 38, roofGold,  stoneLight, stoneShadow);
+drawGothicSpire(368, floor.y, 20, 232, 38, roofGold,  stoneLight, stoneShadow);
+drawGothicSpire(396, floor.y, 24, 215, 42, roofSlate, stoneLight, stoneShadow);
+// 4. 左右から中央へ架かる連続フライングバットレス（飛梁・添付画像1・2・3の象徴的構造）
+// 左側の飛梁アーチ群
+drawFlyingButtress(115, 165, 232, 132, 6, stoneLight, stoneShadow);
+drawFlyingButtress(115, 205, 232, 172, 6, stoneLight, stoneShadow);
+drawFlyingButtress(115, 245, 232, 212, 6, stoneLight, stoneShadow);
+drawFlyingButtress(35,  195, 115, 168, 5, stoneLight, stoneShadow);
+drawFlyingButtress(35,  235, 115, 208, 5, stoneLight, stoneShadow);
+// 右側の飛梁アーチ群
+drawFlyingButtress(525, 165, 408, 132, 6, stoneLight, stoneShadow);
+drawFlyingButtress(525, 205, 408, 172, 6, stoneLight, stoneShadow);
+drawFlyingButtress(525, 245, 408, 212, 6, stoneLight, stoneShadow);
+drawFlyingButtress(605, 195, 525, 168, 5, stoneLight, stoneShadow);
+drawFlyingButtress(605, 235, 525, 208, 5, stoneLight, stoneShadow);
+// 5. 左右の控え壁タワー＆回廊建築群
+drawGothicSpire(114, floor.y, 26, 178, 38, roofSlate, stoneLight, stoneShadow);
+drawGothicSpire(154, floor.y, 22, 148, 32, roofGold,  stoneLight, stoneShadow);
+drawGothicSpire(486, floor.y, 22, 148, 32, roofGold,  stoneLight, stoneShadow);
+drawGothicSpire(526, floor.y, 26, 178, 38, roofSlate, stoneLight, stoneShadow);
+// 手前左右の重厚な回廊・尖塔（フレーム両端の奥行き演出）
+drawGothicSpire(36,  floor.y, 38, 155, 44, roofSlate, stoneLight, stoneShadow);
+drawGothicSpire(74,  floor.y, 24, 122, 32, roofSlate, stoneMid,   stoneShadow);
+drawGothicSpire(566, floor.y, 24, 122, 32, roofSlate, stoneMid,   stoneShadow);
+drawGothicSpire(604, floor.y, 38, 155, 44, roofSlate, stoneLight, stoneShadow);
+// 6. 中央の大聖堂へ続く白亜の大階段とアーチ正門（添付画像3）
+ctx.fillStyle = "#e8e1d3";
+ctx.strokeStyle = "#6e6556";
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.moveTo(286, 198);
+ctx.lineTo(354, 198);
+ctx.lineTo(398, floor.y);
+ctx.lineTo(242, floor.y);
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+// 大階段の石段ライン
+for (let sy = 208; sy < floor.y; sy += 10) {
+const r = (sy - 198) / (floor.y - 198);
+const lx = 286 - r * 44;
+const rx = 354 + r * 44;
+ctx.beginPath();
+ctx.moveTo(lx, sy);
+ctx.lineTo(rx, sy);
+ctx.stroke();
+}
+// 階段上のゴシック尖頭正門
+ctx.fillStyle = "#1f1b16";
+ctx.fillRect(307, 162, 26, 36);
+ctx.beginPath();
+ctx.arc(320, 162, 13, Math.PI, 0);
+ctx.fill();
+ctx.strokeStyle = "#f5f0e6";
+ctx.lineWidth = 1.5;
+ctx.stroke();
+// 7. 地面：白亜と黄金目地の王都石畳
+ctx.fillStyle = "#4a4339";
+ctx.fillRect(floor.x, floor.y, floor.w, floor.h);
+ctx.fillStyle = "#dcd4c4";
+ctx.fillRect(floor.x, floor.y, floor.w, 6);
+ctx.fillStyle = "#b89b5e";
+ctx.fillRect(floor.x, floor.y + 6, floor.w, 2);
+// 石畳のブロック目地
+ctx.strokeStyle = "#2e2923";
+ctx.lineWidth = 1;
+for (let gx = 0; gx < GAME_WIDTH; gx += 32) {
+ctx.beginPath();
+ctx.moveTo(gx, floor.y + 8);
+ctx.lineTo(gx, GAME_HEIGHT);
+ctx.stroke();
+}
+} else if (stageIdx === 3) {
+// ==========================================
+// STAGE 4: 雷雲と黒曜の蒼白い巨塔都市
+// ==========================================
+const sky = ctx.createLinearGradient(0, 0, 0, floor.y);
+sky.addColorStop(0, "#060b14");
+sky.addColorStop(0.55, "#0d1b2a");
+sky.addColorStop(1, "#16283d");
+ctx.fillStyle = sky;
+ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+// 中央の巨大モノリス塔
+ctx.fillStyle = "#0b1320";
+ctx.fillRect(130, 28, 380, 292);
+ctx.strokeStyle = "#1e3a5f";
+ctx.lineWidth = 1.5;
+ctx.strokeRect(130, 28, 380, 292);
+ctx.fillStyle = "#050911";
+ctx.fillRect(255, 160, 130, 160);
+// 魔導機関の蒼白いリング紋章
+ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+ctx.lineWidth = 2.5;
+ctx.beginPath();
+ctx.arc(320, 118, 26, 0, Math.PI * 2);
+ctx.stroke();
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.arc(320, 118, 18, 0, Math.PI * 2);
+ctx.stroke();
+const towers = Array.of(
+{ x: 12,  y: 65,  w: 110, h: 255 },
+{ x: 162, y: 85,  w: 92,  h: 235 },
+{ x: 408, y: 95,  w: 92,  h: 225 },
+{ x: 522, y: 60,  w: 108, h: 260 }
+);
+for (const t of towers) {
+ctx.fillStyle = "#070c14";
+ctx.fillRect(t.x, t.y, t.w, t.h);
+ctx.strokeStyle = "#17253b";
+ctx.strokeRect(t.x, t.y, t.w, t.h);
+ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
+for (let wy = t.y + 22; wy < 290; wy += 26) {
+ctx.fillRect(t.x + 18, wy, 6, 10);
+ctx.fillRect(t.x + t.w - 24, wy + 8, 6, 10);
+}
+}
+// 地面：黒曜石の床と蒼い魔導ライン
+ctx.fillStyle = "#05080f";
+ctx.fillRect(floor.x, floor.y, floor.w, floor.h);
+ctx.fillStyle = "#0284c7";
+ctx.fillRect(floor.x, floor.y, floor.w, 3);
+} else {
+// ==========================================
+// STAGE 5: 荘厳なる天上の門・創造神の神殿
+// ==========================================
+const heaven = ctx.createLinearGradient(0, 0, 0, floor.y);
+heaven.addColorStop(0, "#1c1917");
+heaven.addColorStop(0.35, "#422006");
+heaven.addColorStop(0.75, "#a16207");
+heaven.addColorStop(1, "#fef08a");
+ctx.fillStyle = heaven;
+ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+// 後光の放射
+const halo = ctx.createRadialGradient(320, 115, 10, 320, 115, 220);
+halo.addColorStop(0, "rgba(255, 255, 255, 0.85)");
 halo.addColorStop(0.45, "rgba(253, 224, 71, 0.35)");
 halo.addColorStop(1, "rgba(253, 224, 71, 0)");
 ctx.fillStyle = halo;

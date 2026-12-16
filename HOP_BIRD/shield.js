@@ -1,8 +1,8 @@
 // 右クリック大攻撃（近接大ダメージ10・外すと剣が地面に埋まる）＆ 旧盾の互換処理
 
 const HEAVY_ATTACK_DAMAGE = 10;
-const HEAVY_ATTACK_RANGE_W = 54;
-const HEAVY_ATTACK_RANGE_H = 48;
+const HEAVY_ATTACK_RANGE_W = 68;
+const HEAVY_ATTACK_RANGE_H = 74;
 
 let heavySlashEffectTimer = 0;
 
@@ -25,14 +25,14 @@ function collideShieldWithEnemies() {
   // 回転する盾は廃止済み
 }
 
-// 大攻撃の振り下ろし範囲矩形を取得
+// 大攻撃の振り下ろし範囲矩形を取得（ジャンプ斬りでも空中中ボスに届きやすい高さに設定）
 function getHeavyAttackRect() {
   const reachX = player.facing === 1
     ? player.x + player.w - 4
     : player.x - HEAVY_ATTACK_RANGE_W + 4;
   return {
     x: reachX,
-    y: player.y - 12,
+    y: player.y - 32,
     w: HEAVY_ATTACK_RANGE_W,
     h: HEAVY_ATTACK_RANGE_H
   };
@@ -65,18 +65,18 @@ function executeHeavySlamHit() {
   }
   chasers = chasers.filter((c) => c.alive);
 
-  // 3. 中ボス（10ダメージ）
+  // 3. 中ボス（10ダメージ・isHeavyAttack = true を渡す）
   if (typeof midBoss !== "undefined" && midBoss && midBoss.alive && midBoss.state !== "dying") {
-    const canHitTreant = !(midBoss.type === "treant" && midBoss.state === "entering");
-    if (canHitTreant) {
+    const isEntering = (midBoss.type === "treant" || midBoss.type === "dragon") && midBoss.state === "entering";
+    if (!isEntering) {
       const rects = midBoss.type === "mech" && typeof getMechFootRects === "function"
         ? getMechFootRects()
-        : [{ x: midBoss.x, y: midBoss.y, w: midBoss.w, h: midBoss.h }];
+        : [{ x: midBoss.x + 12, y: midBoss.y + 12, w: midBoss.w - 24, h: midBoss.h - 20 }];
 
       for (const r of rects) {
         if (aabb(hitBox, r)) {
           if (typeof damageMidBoss === "function") {
-            damageMidBoss(HEAVY_ATTACK_DAMAGE, r.x + r.w / 2);
+            damageMidBoss(HEAVY_ATTACK_DAMAGE, r.x + r.w / 2, true);
           }
           hitCount += 1;
           break;
@@ -104,7 +104,6 @@ function executeHeavySlamHit() {
 
 // 大攻撃の振りかぶりオーラ＆叩きつけ斬撃波を描画
 function drawShield() {
-  // 振りかぶり中の溜めエフェクト
   if (player.heavyState === "windup") {
     const pcx = player.x + player.w / 2;
     const pcy = player.y + player.h / 2;
@@ -118,7 +117,6 @@ function drawShield() {
     ctx.restore();
   }
 
-  // 大攻撃叩きつけ時の巨大な水色斬撃エフェクト
   if (heavySlashEffectTimer > 0) {
     const alpha = Math.min(1, heavySlashEffectTimer / 0.22);
     const pcx = player.x + player.w / 2;
@@ -130,15 +128,15 @@ function drawShield() {
 
     ctx.fillStyle = "rgba(56, 189, 248, " + (0.45 * alpha) + ")";
     ctx.beginPath();
-    ctx.arc(10, 0, 46, -Math.PI * 0.48, Math.PI * 0.35);
-    ctx.quadraticCurveTo(22, 4, 10, -46);
+    ctx.arc(10, 0, 52, -Math.PI * 0.48, Math.PI * 0.35);
+    ctx.quadraticCurveTo(22, 4, 10, -52);
     ctx.closePath();
     ctx.fill();
 
     ctx.strokeStyle = "rgba(224, 242, 254, " + alpha + ")";
     ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.arc(10, 0, 44, -Math.PI * 0.45, Math.PI * 0.32);
+    ctx.arc(10, 0, 50, -Math.PI * 0.45, Math.PI * 0.32);
     ctx.stroke();
 
     ctx.restore();
