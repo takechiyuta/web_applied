@@ -434,66 +434,247 @@ ctx.fillRect(205, floor.y + 3, 220, 37);
 ctx.fillStyle = "rgba(167, 243, 208, 0.22)";
 ctx.fillRect(225, floor.y + 9, 170, 3);
 ctx.fillRect(250, floor.y + 18, 120, 2);
-} else if (stageIdx === 1) {
-// ==========================================
-// STAGE 2: 灰霧と蔓に沈むゴシック廃墟都市
-// ==========================================
-const sky = ctx.createLinearGradient(0, 0, 0, floor.y);
-sky.addColorStop(0, "#14181f");
-sky.addColorStop(0.6, "#262d38");
-sky.addColorStop(1, "#374151");
-ctx.fillStyle = sky;
-ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-ctx.fillStyle = "rgba(17, 22, 30, 0.65)";
-ctx.beginPath();
-ctx.moveTo(130, floor.y);
-ctx.lineTo(130, 95);
-ctx.lineTo(155, 42);
-ctx.lineTo(180, 95);
-ctx.lineTo(180, floor.y);
-ctx.closePath();
-ctx.fill();
-const ruins = Array.of(
-{ x: 55,  y: 130, w: 92,  h: 190 },
-{ x: 245, y: 78,  w: 105, h: 242 },
-{ x: 385, y: 118, w: 118, h: 202 }
-);
-for (const b of ruins) {
-ctx.fillStyle = "#1f242d";
-ctx.fillRect(b.x, b.y, b.w, b.h);
-ctx.strokeStyle = "#11141a";
-ctx.lineWidth = 1.5;
-ctx.strokeRect(b.x, b.y, b.w, b.h);
-ctx.fillStyle = "#262d38";
-ctx.beginPath();
-ctx.moveTo(b.x + b.w - 34, b.y);
-ctx.lineTo(b.x + b.w, b.y);
-ctx.lineTo(b.x + b.w, b.y + 38);
-ctx.lineTo(b.x + b.w - 18, b.y + 22);
-ctx.closePath();
-ctx.fill();
-ctx.fillStyle = "#0b0e13";
-for (let wy = b.y + 26; wy < 275; wy += 32) {
-for (let wx = b.x + 14; wx < b.x + b.w - 20; wx += 24) {
-ctx.fillRect(wx, wy, 10, 18);
-ctx.beginPath();
-ctx.arc(wx + 5, wy, 5, Math.PI, 0);
-ctx.fill();
-}
-}
-ctx.fillStyle = "#1a2e1a";
-ctx.beginPath();
-ctx.arc(b.x + 18, b.y + b.h - 28, 30, 0, Math.PI * 2);
-ctx.arc(b.x + b.w - 22, b.y + b.h - 20, 26, 0, Math.PI * 2);
-ctx.fill();
-}
-ctx.fillStyle = "#181a1f";
-ctx.fillRect(floor.x, floor.y, floor.w, floor.h);
-ctx.fillStyle = "#272b33";
-ctx.fillRect(floor.x, floor.y, floor.w, 6);
-ctx.fillStyle = "#1f2d1f";
-ctx.fillRect(40, floor.y, 140, 5);
-ctx.fillRect(430, floor.y, 170, 5);
+  } else if (stageIdx === 1) {
+    // ==========================================
+    // STAGE 2: 灰霧と蔓に沈むゴシック廃墟都市（高精細ディテール版）
+    // ==========================================
+    const sky = ctx.createLinearGradient(0, 0, 0, floor.y);
+    sky.addColorStop(0.0, "#0d1117");
+    sky.addColorStop(0.45, "#1e2530");
+    sky.addColorStop(0.85, "#2f3846");
+    sky.addColorStop(1.0, "#3d4654");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    // 雲間から差し込む鈍い灰青色の光芒
+    const overcastBeam = ctx.createLinearGradient(180, 0, 310, floor.y);
+    overcastBeam.addColorStop(0.0, "rgba(148, 163, 184, 0.12)");
+    overcastBeam.addColorStop(0.7, "rgba(148, 163, 184, 0.04)");
+    overcastBeam.addColorStop(1.0, "rgba(15, 23, 42, 0)");
+    ctx.fillStyle = overcastBeam;
+    ctx.beginPath();
+    ctx.moveTo(110, 0);
+    ctx.lineTo(260, 0);
+    ctx.lineTo(390, floor.y);
+    ctx.lineTo(170, floor.y);
+    ctx.closePath();
+    ctx.fill();
+
+    // 1. 最遠景の霧に霞む尖塔シルエット群
+    ctx.fillStyle = "rgba(15, 20, 28, 0.62)";
+    const farSpires = Array.of(
+      { x: 25,  w: 36, topY: 110, peakY: 68 },
+      { x: 135, w: 48, topY: 85,  peakY: 34 },
+      { x: 345, w: 42, topY: 100, peakY: 56 },
+      { x: 525, w: 52, topY: 92,  peakY: 42 }
+    );
+    for (const fs of farSpires) {
+      ctx.beginPath();
+      ctx.moveTo(fs.x, floor.y);
+      ctx.lineTo(fs.x, fs.topY);
+      ctx.lineTo(fs.x + fs.w * 0.5, fs.peakY);
+      ctx.lineTo(fs.x + fs.w, fs.topY);
+      ctx.lineTo(fs.x + fs.w, floor.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 遠景の傾いた朽ちた十字架
+    ctx.save();
+    ctx.translate(104, 212);
+    ctx.rotate(0.14);
+    ctx.fillStyle = "rgba(15, 20, 28, 0.7)";
+    ctx.fillRect(-2, -24, 4, 34);
+    ctx.fillRect(-10, -16, 20, 3.5);
+    ctx.restore();
+
+    // 2. 中景の崩落したゴシック廃墟建築群
+    const ruins = Array.of(
+      { x: 42,  y: 124, w: 98,  h: 196, hasRose: false, breakSide: "right" },
+      { x: 228, y: 66,  w: 118, h: 254, hasRose: true,  breakSide: "left"  },
+      { x: 382, y: 108, w: 126, h: 212, hasRose: false, breakSide: "right" },
+      { x: 536, y: 146, w: 84,  h: 174, hasRose: false, breakSide: "left"  }
+    );
+
+    for (const b of ruins) {
+      // 石壁ベースグラデーション
+      const wallGrad = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+      wallGrad.addColorStop(0.0, "#28303d");
+      wallGrad.addColorStop(0.55, "#1d232d");
+      wallGrad.addColorStop(1.0, "#13171f");
+      ctx.fillStyle = wallGrad;
+
+      // 崩落してギザギザになった屋根・上部の輪郭
+      ctx.beginPath();
+      if (b.breakSide === "left") {
+        ctx.moveTo(b.x, b.y + 34);
+        ctx.lineTo(b.x + 16, b.y + 18);
+        ctx.lineTo(b.x + 28, b.y + 26);
+        ctx.lineTo(b.x + 44, b.y);
+        ctx.lineTo(b.x + b.w, b.y);
+      } else {
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x + b.w - 42, b.y);
+        ctx.lineTo(b.x + b.w - 26, b.y + 22);
+        ctx.lineTo(b.x + b.w - 14, b.y + 14);
+        ctx.lineTo(b.x + b.w, b.y + 38);
+      }
+      ctx.lineTo(b.x + b.w, b.y + b.h);
+      ctx.lineTo(b.x, b.y + b.h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#0b0e14";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // 石積みの水平目地と経年ひび割れ
+      ctx.strokeStyle = "rgba(10, 13, 18, 0.5)";
+      ctx.lineWidth = 0.9;
+      for (let sy = b.y + 42; sy < floor.y - 10; sy += 16) {
+        ctx.beginPath();
+        ctx.moveTo(b.x + 2, sy);
+        ctx.lineTo(b.x + b.w - 2, sy);
+        ctx.stroke();
+      }
+
+      // 控え壁（バットレス）の縦リブ装飾
+      ctx.fillStyle = "#161b24";
+      ctx.fillRect(b.x - 4, b.y + 44, 7, b.h - 44);
+      ctx.fillRect(b.x + b.w - 3, b.y + 44, 7, b.h - 44);
+
+      // 中央棟の砕けた薔薇窓（ローズウィンドウ）
+      if (b.hasRose) {
+        const rx = b.x + b.w * 0.54;
+        const ry = b.y + 46;
+        ctx.fillStyle = "#090c11";
+        ctx.beginPath();
+        ctx.arc(rx, ry, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#3b4554";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 壊れかけた放射線状の石桟
+        ctx.strokeStyle = "#2b3340";
+        ctx.lineWidth = 1.2;
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+          if (a === Math.PI / 2) continue; // 1本欠損表現
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx + Math.cos(a) * 17, ry + Math.sin(a) * 17);
+          ctx.stroke();
+        }
+      }
+
+      // 尖頭ゴシックアーチ窓（石枠＆格子桟付き）
+      const winStartY = b.hasRose ? b.y + 84 : b.y + 48;
+      for (let wy = winStartY; wy < floor.y - 36; wy += 44) {
+        for (let wx = b.x + 16; wx < b.x + b.w - 22; wx += 30) {
+          // 石の外枠
+          ctx.fillStyle = "#333c4a";
+          ctx.fillRect(wx - 2, wy - 1, 16, 24);
+          ctx.beginPath();
+          ctx.arc(wx + 6, wy - 1, 8, Math.PI, 0);
+          ctx.fill();
+
+          // 窓の暗がり
+          ctx.fillStyle = "#080b10";
+          ctx.fillRect(wx, wy, 12, 22);
+          ctx.beginPath();
+          ctx.arc(wx + 6, wy, 6, Math.PI, 0);
+          ctx.fill();
+
+          // 細い鉄格子
+          ctx.strokeStyle = "#1e2530";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(wx + 6, wy - 5);
+          ctx.lineTo(wx + 6, wy + 22);
+          ctx.stroke();
+        }
+      }
+
+      // 建物に絡みつく濃い苔と垂れ下がる蔦（ツタ）
+      ctx.fillStyle = "#1b331c";
+      ctx.beginPath();
+      ctx.arc(b.x + 16, b.y + b.h - 16, 26, 0, Math.PI * 2);
+      ctx.arc(b.x + b.w - 18, b.y + b.h - 12, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#2d4f29";
+      ctx.beginPath();
+      ctx.arc(b.x + 10, b.y + b.h - 22, 14, 0, Math.PI * 2);
+      ctx.arc(b.x + b.w - 12, b.y + b.h - 18, 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 壁から垂れる蔦のライン
+      ctx.strokeStyle = "#1f3a20";
+      ctx.lineWidth = 1.6;
+      for (let vx = b.x + 12; vx < b.x + b.w - 10; vx += 24) {
+        const vLen = 28 + ((vx * 7) % 45);
+        ctx.beginPath();
+        ctx.moveTo(vx, b.y + 18);
+        ctx.quadraticCurveTo(vx + 5, b.y + 18 + vLen * 0.5, vx - 3, b.y + 18 + vLen);
+        ctx.stroke();
+      }
+    }
+
+    // 3. 建物間を繋ぐ崩れかけた石造りの連絡アーチ橋
+    ctx.strokeStyle = "#1a2029";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(183, 195, 46, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+    ctx.strokeStyle = "#2d3644";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(183, 195, 51, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+
+    // 4. 地面付近に立ち込める灰霧グラデーション
+    const groundMist = ctx.createLinearGradient(0, floor.y - 55, 0, floor.y);
+    groundMist.addColorStop(0, "rgba(148, 163, 184, 0)");
+    groundMist.addColorStop(1, "rgba(148, 163, 184, 0.16)");
+    ctx.fillStyle = groundMist;
+    ctx.fillRect(0, floor.y - 55, GAME_WIDTH, 55);
+
+    // 5. 地面：ひび割れたゴシック石畳＆泥濘（ぬかるみ）と苔
+    ctx.fillStyle = "#14171d";
+    ctx.fillRect(floor.x, floor.y, floor.w, floor.h);
+
+    // 石畳の上層ブロック
+    ctx.fillStyle = "#29303b";
+    ctx.fillRect(floor.x, floor.y, floor.w, 8);
+
+    // 石畳の目地ライン
+    ctx.strokeStyle = "#0d1015";
+    ctx.lineWidth = 1.2;
+    for (let sx = 0; sx < GAME_WIDTH; sx += 28) {
+      ctx.beginPath();
+      ctx.moveTo(sx, floor.y);
+      ctx.lineTo(sx, floor.y + 16);
+      ctx.stroke();
+    }
+
+    // 泥濘（ぬかるみ）と水たまりの反射（STAGE 2中ボス「泥濘の鋼鉄巨兵」との世界観統一）
+    const mudPools = Array.of(
+      { x: 135, w: 95 },
+      { x: 310, w: 120 },
+      { x: 495, w: 85 }
+    );
+    for (const mp of mudPools) {
+      ctx.fillStyle = "#1c1917";
+      ctx.fillRect(mp.x, floor.y, mp.w, 6);
+      ctx.fillStyle = "rgba(148, 163, 184, 0.24)";
+      ctx.fillRect(mp.x + 12, floor.y + 1, mp.w - 24, 2);
+    }
+
+    // 石畳の隙間から生える苔
+    ctx.fillStyle = "#243b21";
+    ctx.fillRect(28, floor.y, 76, 4);
+    ctx.fillRect(245, floor.y, 52, 4);
+    ctx.fillRect(442, floor.y, 44, 4);
 } else if (stageIdx === 2) {
 // ==========================================
 // STAGE 3: 白亜のゴシック大聖堂・城内大広間（室内ステージ）
